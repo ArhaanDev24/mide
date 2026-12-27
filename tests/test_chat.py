@@ -114,3 +114,20 @@ def test_start_asks_model_then_where(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("mide.demo.ChatDemo.__init__.__defaults__", (0,))
     keys = iter(["x", "1", "Hi", "1", "/quit"])
     assert start(None) == 0 and "The trip is on Friday" in capsys.readouterr().out
+
+
+def test_model_list_does_not_wait_for_the_comparison(tmp_path, monkeypatch):
+    import threading
+    import mide.discover as d
+    hold = threading.Event()
+    monkeypatch.setattr(d, "find_models", lambda: [d.Found("a/b", "/nowhere", "Test", 1, True)])
+    monkeypatch.setattr(d, "examine", lambda f: f)
+    monkeypatch.setattr(d, "compare_all", lambda f: hold.wait(5))
+    c = TestClient(create_app("scripted", tmp_path / "none", tmp_path))
+    t = threading.Thread(target=lambda: c.get("/api/chat/found?deep=true"))
+    t.start()
+    time.sleep(.2)
+    begin = time.time()
+    assert c.get("/api/chat/found").json()[0]["name"] == "a/b" and time.time() - begin < 2
+    hold.set()
+    t.join()

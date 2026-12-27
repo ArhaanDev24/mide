@@ -106,7 +106,7 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
 
     session = ChatSession(lambda event, data: st.chat.append({"event": event, "data": data}), runs)
     busy = threading.Lock()
-    finding = threading.Lock()
+    finding, comparing = threading.Lock(), threading.Lock()
 
     def background(job) -> None:
         if not busy.acquire(blocking=False):
@@ -147,10 +147,12 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
         with finding:
             if not st.found:
                 st.found = [examine(f) for f in find_models()]
-            if deep and not st.compared:
-                compare_all(st.found)
-                st.compared = True
-            return [f.to_dict() for f in st.found]
+        if deep:  # slow, so it must not hold up the quick answer
+            with comparing:
+                if not st.compared:
+                    compare_all(st.found)
+                    st.compared = True
+        return [f.to_dict() for f in st.found]
 
     @app.post("/api/chat/document")
     def chat_document(doc: Doc):
