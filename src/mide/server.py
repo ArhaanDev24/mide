@@ -45,6 +45,7 @@ class CheckRequest(BaseModel):
 
 class LoadRequest(BaseModel):
     model: str
+    label: str | None = None
 
 
 class Doc(BaseModel):
@@ -80,9 +81,13 @@ class State:
         self.shared = None
         self.lock = threading.Lock()
         self.chat: list[dict] = []
+        self.found: list = []
+        self.compared = False
 
 
-def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"), delay: float = 0.6) -> FastAPI:
+def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"), delay: float = 0.6,
+               chat: str | None = None, label: str | None = None) -> FastAPI:
+    """`chat` is a model to load at once, chosen in the terminal. `label` is what to call it."""
     test_lock = threading.Lock()
     app, st = FastAPI(title="mide"), State()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
@@ -101,6 +106,7 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
 
     session = ChatSession(lambda event, data: st.chat.append({"event": event, "data": data}), runs)
     busy = threading.Lock()
+    finding = threading.Lock()
 
     def background(job) -> None:
         if not busy.acquire(blocking=False):
@@ -123,13 +129,28 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
     def chat_info():
         return {"model": session.model, "models": MODELS, "full": find_spec("torch") is not None, "busy": busy.locked()}
 
-    @app.post("/api/chat/load")
-    def chat_load(req: LoadRequest):
+    def load(model: str, name: str | None = None) -> None:
         def job():
-            session.load(req.model)
+            session.load(model, name)
             st.chat.append({"event": "ready", "data": {"model": session.model}})
         background(job)
+
+    @app.post("/api/chat/load")
+    def chat_load(req: LoadRequest):
+        load(req.model, req.label)
         return {"ok": True}
+
+    @app.get("/api/chat/found")
+    def chat_found(deep: bool = False):
+        """Models on this computer. The quick answer comes first; `deep` waits for the weight comparison."""
+        from .discover import compare_all, examine, find_models
+        with finding:
+            if not st.found:
+                st.found = [examine(f) for f in find_models()]
+            if deep and not st.compared:
+                compare_all(st.found)
+                st.compared = True
+            return [f.to_dict() for f in st.found]
 
     @app.post("/api/chat/document")
     def chat_document(doc: Doc):
@@ -181,6 +202,9 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
                     i += 1
                 await asyncio.sleep(0.08)
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+    if chat:
+        load(chat, label)
 
     def work(req: RunRequest) -> None:
         s = BY_ID[req.scenario]

@@ -72,8 +72,8 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
     if not args.cmd:
-        from .terminal import menu
-        return menu(lambda: main(["serve"]))
+        from .terminal import start
+        return start(lambda path, name: cmd_serve(p.parse_args(["serve"]), path, name))
     return globals()[f"cmd_{args.cmd}"](args)
 
 
@@ -153,7 +153,7 @@ def cmd_report(args) -> int:
     return 0
 
 
-def cmd_serve(args) -> int:
+def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
     import uvicorn
 
     from .server import create_app
@@ -164,7 +164,7 @@ def cmd_serve(args) -> int:
     print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
     if not args.no_open:
         threading.Timer(1, webbrowser.open, [url]).start()
-    uvicorn.run(create_app(args.model), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(create_app(args.model, chat=chat, label=label), host="127.0.0.1", port=port, log_level="warning")
     return 0
 
 

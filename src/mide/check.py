@@ -113,7 +113,7 @@ def scan(info: dict, base: dict | None = None, extra: list[Finding] | None = Non
         add(OK, "Hugging Face's malware scan found nothing")
 
     pickles = [f for f in files if PICKLE.search(f)]
-    weights = [f for f in files if f.endswith((".safetensors", ".gguf"))]
+    weights = [f for f in files if f.endswith((".safetensors", ".gguf"))] + (info["gguf"] if local else [])
     if pickles and not weights:
         add(WARN, "Weights only come in a format that can run code",
             f"Loading {pickles[0]} can execute anything its author put inside. Prefer a safetensors version.")
@@ -212,10 +212,11 @@ def is_local(text: str) -> bool:
         text[0] in "./~\\" or re.match(r"[A-Za-z]:[\\/]", text) is not None or Path(text).exists())
 
 
-def check(text: str) -> tuple[Report, dict]:
+def check(text: str, name: str | None = None) -> tuple[Report, dict]:
+    """`name` is what a local model is known as, when its folder is named something else."""
     if is_local(text):
         from .local import local_info
-        info, extra = local_info(Path(text.strip()))
+        info, extra = local_info(Path(text.strip()), name)
         return scan(info, None, extra + read_code(info)), info
     info = fetch(parse_id(text))
     parents = (info.get("cardData") or {}).get("base_model") or []

@@ -18,4 +18,5 @@ if ($LASTEXITCODE -ne 0) {
 }
 uv tool update-shell | Out-Null
 
-Write-Host "`nDone. Open a new PowerShell window and type:  mide"
+Write-Host "`nDone. From now on, type  mide  in a new PowerShell window. Starting it now."
+if (-not $env:MIDE_NO_START) { & (Join-Path (uv tool dir --bin) "mide.exe") }

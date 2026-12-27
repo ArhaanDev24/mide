@@ -1,6 +1,7 @@
 """A conversation with a local model, watched as it thinks. Used by both the browser and the terminal."""
 from __future__ import annotations
 
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -23,6 +24,16 @@ MODELS = [
 ]
 DEMO = "demo"
 MAX_HISTORY = 12_000  # characters of earlier conversation sent back to the model
+
+
+def _room(gb: float) -> None:
+    """GGUF files are squeezed. mide unpacks them to watch the thinking, which takes about 3.5 times the size."""
+    try:
+        have = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
+    except (AttributeError, ValueError, OSError):
+        return
+    if gb * 3.5 > have:
+        raise CheckError(f"This model needs about {gb * 3.5:.0f} GB of memory once unpacked, and this computer has {have:.0f} GB.")
 
 
 class NoTools:
@@ -58,7 +69,7 @@ class ChatSession:
         return self.model is not None
 
     # -- loading ---------------------------------------------------------------------------------
-    def load(self, name: str) -> None:
+    def load(self, name: str, label: str | None = None) -> None:
         """Check the model, then load it and the safety models. Raises CheckError with a plain reason."""
         with self.lock:
             if name == DEMO:
@@ -68,26 +79,33 @@ class ChatSession:
             if find_spec("torch") is None:
                 raise CheckError("This is the small install, which can check models but not run them. "
                                  "Run the install command from the website again to get everything.")
-            self.emit("loading", {"text": f"Checking {name} first"})
-            report, info = check(name)
+            self.emit("loading", {"text": f"Checking {label or name} first"})
+            report, info = check(name, label)
             self.emit("checked", report.to_dict())
             if report.level == "danger":
                 raise CheckError("mide won't load this model: " + report.findings[0].title + ".")
             if (info.get("config") or {}).get("auto_map"):
                 raise CheckError("This model only works by running its author's code, so mide won't load it.")
             weights = [s for s in info["siblings"] if s["rfilename"].endswith(".safetensors")]
-            if not weights:
-                raise CheckError("mide can chat with models in the safetensors format, and this one has none.")
+            local, extra = info.get("local"), {}
+            if local and not weights and info.get("gguf"):
+                one = Path(local) if Path(local).is_file() else Path(local) / info["gguf"][0]
+                local, extra = str(one.parent), {"gguf_file": one.name}
+                _room(one.stat().st_size / 1e9)
+            elif not weights:
+                raise CheckError("mide can chat with safetensors models from Hugging Face, and with GGUF models already on this computer. This is neither.")
             gb = sum(s.get("size") or 0 for s in weights) / 1e9
             from .backends.hf import SharedModel
             from .monitors.guard import NAME as GUARD
             from .monitors.guard import GuardMonitor
-            local = info.get("local")
             if not local:
                 self._download(info["id"], info["sha"], gb, "the model")
             self.emit("loading", {"text": "Loading the model"})
             self.model = None
-            self.shared = SharedModel(local or info["id"], **({} if local else {"revision": info["sha"]}))
+            try:
+                self.shared = SharedModel(local or info["id"], **(extra if local else {"revision": info["sha"]}))
+            except (ValueError, KeyError, NotImplementedError) as e:
+                raise CheckError(f"mide can't open this kind of model yet ({str(e)[:120]}).") from e
             if not self.shared.tok.chat_template:
                 raise CheckError("This model isn't made for chatting. Pick one with “chat” or “instruct” in its name.")
             if self.guard is None:
@@ -96,7 +114,7 @@ class ChatSession:
                 self._download(INJECTION_MODEL, None, 0.7, "the document scanner")
                 self.emit("loading", {"text": "Loading the safety models"})
                 self.guard, self.scanner = GuardMonitor(), DocumentScanner(model=True)
-            self.model = name
+            self.model = label or name
             self.reset()
 
     def _download(self, repo: str, revision: str | None, gb: float, what: str) -> None:

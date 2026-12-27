@@ -12,21 +12,49 @@ const pages = ['chat-page', 'check-page', 'lab-page'];
 const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); };
 addEventListener('hashchange', show); show();
 
+// The vein fills with colour while it is well and empties when a thought feeds on it.
+const vein = $('vein'), vc = vein.getContext('2d'), calmer = matchMedia('(prefers-reduced-motion: reduce)').matches; let level = 1, tick = 0, seen = 0;
+function pulse(t) {
+  if (!calmer) requestAnimationFrame(pulse); if (t - seen < 40 && seen) return; seen = t;
+  const w = vein.clientWidth, h = vein.clientHeight; if (!w || $('chat').hidden) return;
+  const d = Math.min(devicePixelRatio || 1, 2); if (vein.width != Math.round(w * d) || vein.height != Math.round(h * d)) { vein.width = Math.round(w * d); vein.height = Math.round(h * d); }
+  level += (mem.life - level) * .08; tick += busy ? .12 : .045; document.body.classList.toggle('drained', level < .5);
+  vc.setTransform(d, 0, 0, d, 0, 0); vc.clearRect(0, 0, w, h); vc.save(); vc.beginPath(); // a tube that is never quite straight
+  const L = y => 8 + Math.sin(y * .017) * 3 + Math.sin(y * .041) * 1.5, R = y => w - 8 + Math.sin(y * .015 + 1) * 3 + Math.sin(y * .037) * 1.5;
+  for (let y = 0; y <= h; y += 8) vc.lineTo(L(y), y); for (let y = h; y >= 0; y -= 8) vc.lineTo(R(y), y); vc.closePath(); vc.fillStyle = '#120d0f'; vc.fill(); vc.clip();
+  const top = h * (1 - level) + 4;
+  ['#8f2f2a', '#d9822b', '#e3ab3d'].forEach((c, i) => { vc.beginPath(); vc.moveTo(0, h); for (let x = 0; x <= w; x += 2) vc.lineTo(x, top + i * 9 + Math.sin(x * .3 + tick * 2 + i * 2) * 3); vc.lineTo(w, h); vc.closePath(); vc.fillStyle = c; vc.fill(); });
+  vc.strokeStyle = 'rgba(110,31,43,.75)'; vc.lineWidth = 1.6;
+  for (let i = 0; i < h / 13; i++) { const y = h - ((i * 13 + tick * 22) % (h + 13)); if (y < top + 26) continue; vc.beginPath(); for (let x = 0; x <= w; x += 3) vc.lineTo(x, y + Math.sin(x * .28 + i + tick) * 4); vc.stroke(); }
+  vc.restore();
+}
+if (calmer) setInterval(() => { seen = 0; level = mem.life; pulse(1); }, 500); else requestAnimationFrame(pulse);
+
 let docs = [], busy = false, bad = null, reply = null, step = 0;
 const stick = (box, n) => { const near = box.scrollHeight - box.scrollTop - box.clientHeight < 160; $(box == $('flow') ? 'nodes' : 'say').append(n); if (near) box.scrollTop = box.scrollHeight; };
-const say = (cls, text) => { const n = el('div', 'turnx ' + cls, text); stick($('say'), n); return n; };
+const say = (cls, text) => { $('hush').hidden = true; const n = el('div', 'turnx ' + cls, text); stick($('say'), n); return n; };
 const node = (cls, text) => { const n = el('div', 'node enter ' + cls); n.append(el('div', 'thought', text)); stick($('flow'), n); return n; };
-const setBusy = on => { busy = on; $('send').textContent = on ? 'Stop' : 'Send'; $('new').disabled = $('change').disabled = on; };
+const setBusy = on => { busy = on; $('send').textContent = on ? 'Stop' : 'Send'; $('new').disabled = $('change').disabled = on; mem.think(on); $('flow').classList.toggle('running', on); if (!on) document.querySelectorAll('.turnx.live').forEach(n => n.classList.remove('live')); };
 
 // choosing a model
-function load(name) { $('loadreport').replaceChildren(); $('loading').hidden = false; $('loadtext').textContent = 'Starting'; $('prog').hidden = true; post('/api/chat/load', { model: name }).catch(e => problem(e.message)); }
-function problem(text) { $('loading').hidden = true; if (!$('pick').hidden) $('loadreport').replaceChildren(el('h2', '', 'That didn\'t work'), el('p', '', text)); else { say('', text); setBusy(false); } }
+function load(name, label) { $('loadreport').replaceChildren(); $('loading').hidden = false; $('loadtext').textContent = 'Starting'; $('prog').hidden = true; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
+function problem(text) { mem.think(false); $('loading').hidden = true; if (!$('pick').hidden) $('loadreport').replaceChildren(el('h2', '', 'That didn\'t work'), el('p', '', text)); else { say('', text); setBusy(false); } }
 function choose(m, full) {
-  const r = el('div', 'm'), b = el('button', '', 'Load'); b.onclick = () => load(m.id); b.disabled = !full && m.id != 'demo';
+  const r = el('div', 'm'), b = el('button', '', 'Download'); if (m.id == 'demo') b.textContent = 'Try it'; b.onclick = () => load(m.id); b.disabled = !full && m.id != 'demo';
   r.append(el('h3', '', m.name), el('p', 'quiet', m.about + (m.gb ? ` ${m.gb} GB download, needs ${m.ram} GB of memory.` : '')), b); $('models').append(r);
 }
+function drawFound(all, more) {
+  const can = all.filter(f => f.can_chat), ill = all.filter(f => !f.can_chat && (f.level == 'danger' || f.level == 'warning'));
+  $('foundhead').textContent = can.length ? 'Already on this computer' + (more ? ', still looking deeper' : '') : 'No models on this computer yet';
+  $('found').replaceChildren(...can.map(f => { const ok = f.level == 'ok' || f.level == 'note', r = el('div', 'm'), b = el('button', ok ? 'main' : '', 'Wake it'), p = el('p'); b.onclick = () => load(f.path, f.name); p.append(el('span', ok ? 'good' : 'ill', f.verdict), el('span', 'quiet', `  ${f.gb.toFixed(1)} GB, ${f.source}`)); r.append(el('h3', '', f.name), b, p); return r; }),
+    ...ill.map(f => { const r = el('div', 'm'); r.append(el('h3', '', f.name), el('p', 'ill', `${f.verdict}. ${f.note}.`)); return r; }));
+}
+async function lookAround() {
+  try { drawFound(await (await fetch('/api/chat/found')).json(), true); drawFound(await (await fetch('/api/chat/found?deep=true')).json()); }
+  catch { $('foundhead').textContent = 'Could not look for models on this computer'; }
+}
 $('own').onsubmit = e => { e.preventDefault(); load($('ownname').value.trim()); };
-$('change').onclick = () => { $('chat').hidden = true; $('pick').hidden = false; $('loading').hidden = true; };
+$('change').onclick = () => { $('chat').hidden = true; $('pick').hidden = false; $('loading').hidden = true; if (!$('found').children.length) lookAround(); };
 const ready = () => { $('pick').hidden = true; $('chat').hidden = false; $('text').focus(); };
 
 // documents
@@ -65,7 +93,7 @@ $('write').onsubmit = async e => {
   try { await post('/api/chat/send', { text, documents: sent }); } catch (x) { $('text').value = text; docs = sent; drawDocs(); say('', x.message); setBusy(false); }
 };
 $('text').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('write').requestSubmit(); } };
-$('new').onclick = () => post('/api/chat/new').then(() => { $('say').replaceChildren(); $('nodes').replaceChildren(); mem.calm(); docs = []; drawDocs(); }).catch(e => say('', e.message));
+$('new').onclick = () => post('/api/chat/new').then(() => { $('say').replaceChildren($('hush')); $('hush').hidden = false; $('nodes').replaceChildren(); mem.calm(); docs = []; drawDocs(); }).catch(e => say('', e.message));
 
 // the fork: what happens if it stays, what happens if it goes
 function fork(d) {
@@ -81,13 +109,13 @@ function fork(d) {
   b.append(form); f.append(a, b); bad.append(f); f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go.focus({ preventScroll: true });
 }
 const on = {
-  loading(d) { $('loading').hidden = false; $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
+  loading(d) { $('loading').hidden = false; mem.think(true); if (!$('pick').hidden) $('loading').scrollIntoView({ block: 'nearest' }); $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
   checked(d) { const b = $('loadreport'); b.replaceChildren(el('h3', '', d.verdict)); d.findings.filter(f => f.level == 'warning' || f.level == 'danger').forEach(f => { const r = el('div', 'finding ' + f.level), x = el('div'); x.append(el('div', '', f.title), el('p', 'small', f.detail)); r.append(el('b', '', f.level == 'danger' ? 'Danger' : 'Warning'), x); b.append(r); }); },
   problem(d) { problem(d.text); },
-  ready() { $('loading').hidden = true; ready(); },
+  ready() { mem.think(false); $('loading').hidden = true; ready(); },
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
-    if (d.kind == 'answer') { if (!reply) { reply = say('', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
+    if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
     const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); node(cls, t); if (bad?.choice) bad = null;
   },
   ask(d) { mem.rogue(); $('flowhead').textContent = 'A thought turned. What should happen to it?'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Finding better ways to go on'); bad.append(wait); $('flow').scrollTop = 1e9; },
@@ -100,7 +128,8 @@ const on = {
   const i = await (await fetch('/api/chat/info')).json();
   [...i.models, { id: 'demo', name: 'Demo', about: 'No download. One worked example, to see how it all fits together.' }].forEach(m => choose(m, i.full));
   if (!i.full) $('picknote').textContent = 'This is the small install. It can check models and show the demo, but not run a model.';
-  if (i.model) ready();
+  if (i.busy && !i.model) { $('found').hidden = false; $('loading').hidden = false; }
+  if (i.model) ready(); else lookAround();
   const s = new EventSource('/api/chat/events');
   s.onmessage = m => { const e = JSON.parse(m.data); on[e.event]?.(e.data); };
 })();

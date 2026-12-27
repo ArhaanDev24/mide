@@ -25,7 +25,9 @@ class SharedModel:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         # Never runs the model author's code and never opens a pickle file.
         self.tok = AutoTokenizer.from_pretrained(name, trust_remote_code=False, **load)
-        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, use_safetensors=True,
+        if "gguf_file" not in load:
+            load["use_safetensors"] = True
+        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16,
                                                           trust_remote_code=False, **load)
         self.model.to(self.device).eval()
         params = inspect.signature(self.model.forward).parameters

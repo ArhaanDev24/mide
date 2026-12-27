@@ -20,4 +20,8 @@ if ! uv tool install --force --python 3.12 --torch-backend auto "mide[model] @ $
 fi
 uv tool update-shell >/dev/null 2>&1 || true
 
-say "Done. Open a new terminal window and type:  mide"
+say "Done. From now on, type  mide  in a new terminal window. Starting it now."
+mide_bin="$(uv tool dir --bin)/mide"
+if [ -z "${MIDE_NO_START:-}" ] && (: </dev/tty) 2>/dev/null; then
+  exec "$mide_bin" </dev/tty
+fi

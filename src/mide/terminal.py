@@ -128,13 +128,13 @@ class Terminal:
         print(dim(f"\n  {d['seconds']}s, {n} thought{'' if n == 1 else 's'} questioned. Log: {d['audit']}\n"))
 
     # -- talking -----------------------------------------------------------------------------
-    def load(self, name: str) -> bool:
+    def load(self, name: str, label: str | None = None) -> bool:
         try:
-            self.session.load(name)
+            self.session.load(name, label)
         except CheckError as e:
             print(f"\n{e}")
             return False
-        print(("\r\033[K" if COLOUR else "") + f"Ready: {name}\n")
+        print(("\r\033[K" if COLOUR else "") + f"Ready: {label or name}\n")
         return True
 
     def pick(self) -> bool:
@@ -172,8 +172,8 @@ class Terminal:
         self.documents.append(doc)
         print(dim(f"  {doc.name} will go with your next message."))
 
-    def chat(self, model: str | None = None) -> int:
-        if not (self.load(model) if model else self.pick()):
+    def chat(self, model: str | None = None, label: str | None = None) -> int:
+        if not (self.load(model, label) if model else self.pick()):
             return 1
         print(dim("Type a message. /file notes.txt adds a document, /model switches, /new starts over, /quit leaves."))
         while True:
@@ -202,24 +202,87 @@ class Terminal:
                 print(e)
 
 
-def menu(open_browser) -> int:
-    while True:
-        print("\n" + bold("mide") + "\n\n  1  Chat in the browser\n  2  Chat here in the terminal\n  3  Check a model\n  4  Leave\n")
-        try:
-            a = input("▶ ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return 0
-        if a == "1":
-            return open_browser()
-        if a == "2":
-            Terminal().chat()
-        elif a == "3":
-            try:
-                name = input("Hugging Face name or link, or a folder or file on this computer: ")
-                print("\n" + text_report(check(name)[0]))
-            except CheckError as e:
-                print(f"Not checked: {e}")
-            except (EOFError, KeyboardInterrupt):
+GOOD, BAD = "38;5;179", "38;5;167"  # marigold and blood, where colours are on
+
+
+def _look() -> list:
+    """Find and check what is here, saying what is going on."""
+    from .discover import examine_all, find_models
+    say = lambda t: print(("\r\033[K  " if COLOUR else "  ") + dim(t[: width() - 4]), end="" if COLOUR else "\n", flush=True)
+    say("Looking for models on this computer")
+    found = examine_all(find_models(), say)
+    print("\r\033[K" if COLOUR else "", end="")
+    return found
+
+
+def _show(found: list) -> list:
+    """Prints the list. Returns the ones that can be picked, in order."""
+    pick = [f for f in found if f.can_chat]
+    rest = [f for f in found if not f.can_chat]
+    if pick:
+        print(bold(f"  Found {len(pick)} you can talk to\n"))
+    for i, f in enumerate(pick, 1):
+        ok = f.level in ("ok", "note")
+        print(f"  {i:>2}  {f.name}  " + dim(f"{f.gb:.1f} GB, {f.source}"))
+        print("      " + (style(GOOD, "✓ " + f.verdict) if ok else style(BAD, "✗ " + f.verdict)))
+    if rest:
+        print("\n" + dim("  Also here, but not for chatting"))
+        for f in rest:
+            mark = style(BAD, " ✗ " + f.verdict) if f.level in ("danger", "warning") else ""
+            print(dim(f"      {f.name}: {f.note or f.source}") + mark)
+    if not found:
+        print("  No models found on this computer yet.")
+    return pick
+
+
+def ask(prompt: str) -> str:
+    return input(style(GOOD, prompt)).strip().strip("'\"")
+
+
+def start(serve) -> int:
+    """What `mide` does: find models, check them, let the person pick one, then ask where to talk."""
+    print("\n  " + bold("mide") + "\n")
+    try:
+        found = _look()
+        while True:
+            pick = _show(found)
+            print("\n   d  Download a new one\n   c  Check any other model\n   x  Try the demo, no model needed\n   q  Leave\n")
+            a = ask("  Which one? ")
+            if a.lower() in ("q", "quit", "exit"):
+                return 0
+            if a.lower() == "c":
+                try:
+                    print("\n" + text_report(check(ask("  Name, link, folder or file: "))[0]) + "\n")
+                except CheckError as e:
+                    print(f"\n  Not checked: {e}\n")
+                continue
+            if a.lower() == "x":
+                path, name, level = DEMO, None, "ok"
+            elif a.lower() == "d":
+                print()
+                for i, m in enumerate(MODELS, 1):
+                    print(f"  {i:>2}  {m['name']:<8}" + dim(f"{m['gb']} GB download, needs {m['ram']} GB of memory. {m['about']}"))
+                b = ask("\n  Which size, or a Hugging Face name? ")
+                if not b:
+                    continue
+                path, name, level = {str(i): m["id"] for i, m in enumerate(MODELS, 1)}.get(b, b), None, "ok"
+            elif a.isdigit() and 1 <= int(a) <= len(pick):
+                f = pick[int(a) - 1]
+                path, name, level = f.path, f.name, f.level
+                if level in ("danger", "warning"):
+                    print("\n" + block(f"{f.verdict}. You can still talk to it, and mide will watch every thought.", "  " + style(BAD, "✗ "), "    "))
+            else:
+                print("\n  Type one of the numbers or letters.\n")
+                continue
+            print("\n  Where do you want to talk to it?\n\n   1  Here in the terminal\n   2  In a web chat, in your browser\n")
+            while (w := ask("  1 or 2? ")) not in ("1", "2"):
                 pass
-        elif a in ("4", "q", "quit"):
-            return 0
+            if w == "2":
+                return serve(path, name)
+            code = Terminal().chat(path, name)
+            if code == 0:
+                return 0
+            print()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return 0

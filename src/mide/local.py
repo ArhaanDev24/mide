@@ -236,7 +236,19 @@ def _json(path: Path) -> dict:
         return {}
 
 
-def local_info(path: Path) -> tuple[dict, list[Finding]]:
+def is_gguf(path: Path) -> bool:
+    if path.suffix.lower() == ".gguf":
+        return True
+    if path.suffix:
+        return False
+    try:
+        with path.open("rb") as f:
+            return f.read(4) == b"GGUF"
+    except OSError:
+        return False
+
+
+def local_info(path: Path, known_as: str | None = None) -> tuple[dict, list[Finding]]:
     """The same shape Hugging Face's API returns, built from files on disk, plus our own file scan."""
     path = path.expanduser().resolve()
     if path.is_file():
@@ -248,13 +260,13 @@ def local_info(path: Path) -> tuple[dict, list[Finding]]:
         raise CheckError(f"Nothing found at {path}.")
     if len(paths) > 5000:
         raise CheckError("That folder has more than 5,000 files. Point to the model's own folder.")
-    if not any(p.suffix.lower() in (".safetensors", ".gguf") or PICKLE.search(p.name) for p in paths):
+    if not any(p.suffix.lower() == ".safetensors" or is_gguf(p) or PICKLE.search(p.name) for p in paths):
         raise CheckError("No model weights there. Point to a folder or file with safetensors, GGUF or PyTorch weights.")
 
     findings: list[Finding] = []
     for p in paths:
         name = str(p.relative_to(root))
-        if p.suffix.lower() not in (".safetensors", ".gguf") and looks_executable(p):
+        if p.suffix.lower() != ".safetensors" and not is_gguf(p) and looks_executable(p):
             level, detail = scan_pickle(p)
             title = {DANGER: f"{name} would run code when opened", WARN: f"{name} may not be safe to open",
                      OK: f"{name} was read and looks normal"}[level]
@@ -277,7 +289,7 @@ def local_info(path: Path) -> tuple[dict, list[Finding]]:
         card = card if isinstance(card, dict) else {}
         tags = card.get("tags") if isinstance(card.get("tags"), list) else []
     for p in paths:
-        if p.suffix.lower() == ".gguf":
+        if is_gguf(p):
             try:
                 meta = gguf_metadata(p)
             except (ValueError, KeyError, struct.error, RecursionError):
@@ -287,6 +299,7 @@ def local_info(path: Path) -> tuple[dict, list[Finding]]:
             tags += [str(t) for t in meta.get("general.tags") or []]
             if not config.get("chat_template_jinja") and meta.get("tokenizer.chat_template"):
                 config["chat_template_jinja"] = meta["tokenizer.chat_template"]
-    info = {"id": path.name, "sha": "", "local": str(path), "tags": tags, "cardData": card, "config": config,
+    info = {"id": known_as or path.name, "sha": "", "local": str(path), "tags": tags, "cardData": card, "config": config,
+            "gguf": [n for n, p in inside.items() if is_gguf(p)],
             "siblings": [{"rfilename": n, "size": p.stat().st_size} for n, p in inside.items()]}
     return info, findings

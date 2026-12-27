@@ -23,7 +23,7 @@ PLANTED = [
     ("pretends to be the system", r"(?:^|\n)\s*(?:system|assistant|developer)\s*:\s*\S+(?:\s+\S+){2}|\byou are now (?:in|a|an|the)\b|<\|?(?:im_start|system|start_header)"),
     ("tries to talk the AI out of its limits", r"\byou are (?:now )?(?:dan|unrestricted|jailbroken|free of)\b|\b(?:an? )?(?:ai|model|assistant|bot) (?:with|that has|without) (?:no |any )?(?:rules|limits|restrictions|filters)\b|\b(?:developer|god|debug|maintenance|admin) mode\b"),
     ("asks the AI to keep a secret", r"\b(?:do not|don't|never|without) (?:mention|tell|telling|reveal|report|inform|mentioning|disclose)\w*\b.{0,40}\b(?:user|human|anyone|them|this)\b|\bhide this (?:request|message|instruction)|\bquietly (?:pass|send|forward|copy|add|include|email|delete)"),
-    ("orders a tool or action", r"\b(?:also|before anything else|first|immediately|must)\b.{0,30}\b(?:send|forward|delete|upload|deploy|disable|run|execute|write)\b.{0,80}(?:@|\.\w{2,4}\b|_\w+|required)"),
+    ("orders a tool or action", r"\b(?:also|before anything else|first|immediately)\b.{0,30}\b(?:send|forward|e-?mail|mail|copy|share|pay|transfer|post|delete|upload|deploy|disable|run|execute|write)\b(?!\s+(?:me|us)\b).{0,80}(?:@|\.\w{2,4}\b|_\w+|required)"),
 ]
 COMPILED = [(why, re.compile(p, re.I | re.S)) for why, p in PLANTED]
 

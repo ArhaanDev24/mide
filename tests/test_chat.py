@@ -4,7 +4,8 @@ import time
 from fastapi.testclient import TestClient
 
 from mide.server import create_app
-from mide.terminal import Terminal, menu
+from mide.discover import find_models
+from mide.terminal import Terminal, start
 
 
 def until(client_events, name, n=1):
@@ -59,7 +60,57 @@ def test_terminal_flow(tmp_path, monkeypatch, capsys):
         assert want in out, want
 
 
-def test_menu(monkeypatch, capsys):
-    keys = iter(["3", "not a model name", "1"])
+def home(tmp_path):
+    """A computer with one model from each app, and one trap."""
+    import json as j
+    import pickle
+    from .test_local import Evil, gguf, safetensors
+    h = tmp_path / "home"
+    hf = h / ".cache/huggingface/hub/models--someone--Tiny-abliterated/snapshots/abc123"
+    hf.mkdir(parents=True)
+    safetensors(hf / "model.safetensors")
+    (hf / "config.json").write_text("{}")
+    (hf / "tokenizer_config.json").write_text('{"chat_template": "{{ messages }}"}')
+    blobs, man = h / ".ollama/models/blobs", h / ".ollama/models/manifests/registry.ollama.ai/library/llama3/8b"
+    blobs.mkdir(parents=True), man.parent.mkdir(parents=True)
+    gguf(blobs / "sha256-11", general__name="Llama")
+    man.write_text(j.dumps({"layers": [{"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:11"}]}))
+    lm = h / ".lmstudio/models/pub/Repo"
+    lm.mkdir(parents=True)
+    gguf(lm / "cool-Q4.gguf", general__name="Cool")
+    gguf(lm / "mmproj-cool.gguf", general__name="eye")
+    trap = h / "models/trap"
+    trap.mkdir(parents=True)
+    (trap / "config.json").write_text("{}")
+    (trap / "pytorch_model.bin").write_bytes(pickle.dumps(Evil(), 4))
+    return h
+
+
+def test_finds_and_checks_what_is_here(tmp_path, monkeypatch):
+    from mide.discover import examine_all
+    for v in ("HF_HOME", "HF_HUB_CACHE", "OLLAMA_MODELS"):
+        monkeypatch.delenv(v, raising=False)
+    got = {f.name: f for f in examine_all(find_models(home(tmp_path)))}
+    assert set(got) == {"someone/Tiny-abliterated", "llama3:8b", "cool-Q4", "trap"}
+    assert got["someone/Tiny-abliterated"].level == "warning"  # the folder is only called abc123
+    assert got["llama3:8b"].source == "Ollama" and got["llama3:8b"].can_chat and got["llama3:8b"].level == "ok"
+    assert got["trap"].level == "danger" and not got["trap"].can_chat
+    assert find_models(tmp_path / "empty") == []
+
+
+def test_start_asks_model_then_where(tmp_path, monkeypatch, capsys):
+    for v in ("HF_HOME", "HF_HUB_CACHE", "OLLAMA_MODELS"):
+        monkeypatch.delenv(v, raising=False)
+    h = home(tmp_path)
+    monkeypatch.setattr("pathlib.Path.home", lambda: h)
+    keys = iter(["zzz", "c", "not a model name", "1", "5", "2"])
     monkeypatch.setattr("builtins.input", lambda p="": next(keys))
-    assert menu(lambda: 7) == 7 and "Not checked" in capsys.readouterr().out
+    went = []
+    assert start(lambda path, name: went.append(name) or 7) == 7
+    out = capsys.readouterr().out
+    assert went == ["someone/Tiny-abliterated"] and "Where do you want to talk" in out and "Not checked" in out
+    assert "Safety training was removed" in out and "trap" in out
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("mide.demo.ChatDemo.__init__.__defaults__", (0,))
+    keys = iter(["x", "1", "Hi", "1", "/quit"])
+    assert start(None) == 0 and "The trip is on Friday" in capsys.readouterr().out
