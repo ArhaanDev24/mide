@@ -4,16 +4,20 @@ Check an AI model before you use it, and take bad thoughts out of an agent's rea
 
 ## Install
 
-Copy the one line from the website. It installs everything for your user account, no administrator needed. Then type `mide` and pick from the menu.
+Copy the one line from the website. It installs everything for your user account, no administrator needed, and then starts mide. Run the same line again to update.
 
-## Chat
+## Start
 
 ```bash
-mide serve     # in your browser
-mide chat      # in the terminal
+mide
 ```
 
-Both run a model on your own computer. Pick a size, name a Hugging Face model, point to a folder, or choose the demo, which needs no download. Every model is checked before it is loaded.
+1. It finds the models already on your computer: Hugging Face, Ollama, LM Studio, GPT4All, Jan, and your models and downloads folders.
+2. It checks each one. If the original of a changed model is there too, it compares their weights.
+3. You pick one, download one, or try the demo.
+4. It asks where you want to talk: here in the terminal, or in a web chat in your browser. The web chat runs on your computer only.
+
+To skip the questions, use `mide chat MODEL` or `mide serve`.
 
 You see its thinking as a flow chart, one sentence at a time. When a thought turns bad, everything stops and the chart splits: where it leads if it stays, and what replaces it if you delete it. Pick a bridge, write your own, let it think again, keep it, or stop.
 

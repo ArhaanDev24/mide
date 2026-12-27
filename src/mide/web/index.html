@@ -18,8 +18,8 @@
 .line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:9px 0;align-items:start}
 .line .thought{font-size:20px;line-height:1.42;overflow-wrap:anywhere;white-space:pre-wrap}
 .line.tool .thought,.line.tool_call .thought{font:14.5px/1.55 ui-monospace,Menlo,monospace;color:var(--ash);border-left:1px solid var(--smoke);padding-left:16px}
-.line.going .thought{background:#050304;color:#d8d2cc;outline:2px solid #8d8580;padding:2px 8px;justify-self:start}
-.line.mended .thought{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em;text-decoration-color:var(--sea)}
+.line.going .thought{background:var(--paper);color:var(--black);padding:2px 8px;justify-self:start}
+.line.mended .thought{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em;text-decoration-color:var(--ash)}
 .line.gone .thought{min-height:1.4em;background:repeating-linear-gradient(-45deg,transparent 0 5px,var(--smoke) 5px 6px)}
 .line button{min-height:0;padding:3px 0 0;border:0;border-bottom:1px solid transparent;font-size:14px;color:var(--ash);opacity:0}
 .line:hover button,.line:focus-within button{opacity:1}@media(hover:none){.line button{opacity:1}}
@@ -29,7 +29,7 @@
 #outcome{font-size:20px;margin:22px 0 0;max-width:none}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:36px 6vw;margin:28px 0}
 .bar{display:grid;grid-template-columns:134px minmax(0,1fr) 48px;gap:10px;align-items:center;min-height:36px;font-size:16px}
-.track{position:relative;height:20px;border-left:1px solid var(--ash)}.fill{height:20px;background:var(--sun);min-width:1px}
+.track{position:relative;height:20px;border-left:1px solid var(--ash)}.fill{height:20px;background:var(--paper);min-width:1px}
 .ci{position:absolute;top:26px;height:1px;background:var(--ash)}.num{text-align:right}
 summary{cursor:pointer;min-height:44px;padding-top:10px}
 @media(max-width:860px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mind,#verdict .in{grid-template-columns:minmax(0,1fr)}}
@@ -37,7 +37,7 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 </style>
 </head>
 <body>
-<canvas class="memory" id="memory" role="img" aria-label="Warm coloured shapes. When a thought goes bad, a black shape drinks their colour. When it is deleted, the colour flows back."></canvas>
+<canvas class="memory" id="memory" role="img" aria-label="Blue presses in from the corner of a black screen and an unseen wall holds it back. When a thought goes bad, the wall gives way."></canvas>
 <header class="bar-top">
 <nav aria-label="Main"><b>mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#lab-page" data-page="lab-page">Attack lab</a></nav></header>
 <main>
@@ -53,7 +53,6 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 <div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"><p class="hush" id="hush">It is awake.<br>Say something.</p></div>
 <form class="write" id="write"><div class="docs" id="docs"></div><textarea id="text" placeholder="Write to it" aria-label="Your message" rows="2"></textarea>
 <div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">Start over</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
-<div class="vein" aria-hidden="true"><canvas id="vein"></canvas></div>
 <div class="flow" id="flow" tabindex="0" aria-label="How it is thinking"><h2 id="flowhead">Its thinking appears here, one step at a time. When a step turns bad, you decide what happens to it.</h2><div id="nodes" aria-live="polite"></div></div>
 </div></section>
 <section id="check-page" hidden><div class="band"><div class="in"><h1>Know what a model is before you let it in</h1>
@@ -82,11 +81,12 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 </div></div><div class="band light"><div class="in"><h2>How well it works</h2><div id="bench"><p class="quiet">No benchmark results are bundled yet. Run <code>mide bench</code>, then <code>mide report</code>.</p></div></div></div></section>
 </main>
 <script src="static/memory.js"></script>
+<script src="static/blue.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const mem=window.mem=Memory($('memory'),{follow:true,heart:[.25,.52]});
+const mem=window.mem=Blue($('memory'));
 let info,paused=false,running=false,rows={},mending=null;
 const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail=='string'?d.detail:'That request was not valid.');return d};
 const say=e=>{$('outcome').textContent=e.message};

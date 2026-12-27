@@ -9,33 +9,33 @@
 <link rel="stylesheet" href="static/mide.css">
 <style>
 #sky{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:-1}
-body{background:#120d0f}
+body{background:#0d0d0c}
 nav{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px max(4vw,16px)}
-nav b,.on{font:400 28px/1 "Averia Serif Libre",Georgia,serif;background:#120d0f;padding:11px 16px 9px}nav .ink{background-color:#120d0f;padding:9px 16px 7px}
+nav b,.on{font:400 28px/1 "Averia Serif Libre",Georgia,serif;background:#0d0d0c;padding:11px 16px 9px}nav .ink{background-color:#0d0d0c;padding:9px 16px 7px}
 .hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:120px max(4vw,16px) 7vh}
 .hero h1,.big{font:400 clamp(42px,8.6vw,132px)/.98 "Averia Serif Libre",Georgia,serif;letter-spacing:-.02em;margin:0}
-.hero h1 span.l{display:table;background:#120d0f;padding:.06em .18em .1em;margin-bottom:-1px}
-.hero .go{display:flex;flex-wrap:wrap;gap:0;margin-top:30px;align-items:stretch}.hero .go p{margin:0;background:#120d0f;padding:16px 22px;font-size:20px;max-width:24em}
+.hero h1 span.l{display:table;background:#0d0d0c;padding:.06em .18em .1em;margin-bottom:-1px}
+.hero .go{display:flex;flex-wrap:wrap;gap:0;margin-top:30px;align-items:stretch}.hero .go p{margin:0;background:#0d0d0c;padding:16px 22px;font-size:20px;max-width:24em}
 .tall{position:relative}.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
 .turn{height:430vh}.turn .pin{display:flex;align-items:flex-end;padding:0 max(4vw,16px) 8vh}
-.plate{background:#120d0f;padding:24px clamp(18px,3vw,44px) 30px;max-width:980px;position:relative}
+.plate{background:#0d0d0c;padding:24px clamp(18px,3vw,44px) 30px;max-width:980px;position:relative}
 .plate .quiet{margin:0 0 10px;font-size:18px}.plate .thought{display:grid;font-size:clamp(25px,4.2vw,58px);line-height:1.12;margin:0}.plate .thought>span{grid-area:1/1;overflow-wrap:anywhere}i{font-style:normal}
-.solid{background:#120d0f;position:relative}.solid::before{content:"";position:absolute;left:0;right:0;top:-69px;height:70px;background:#120d0f;clip-path:polygon(0 60%,6% 38%,13% 62%,22% 30%,31% 52%,40% 20%,52% 58%,61% 34%,70% 66%,79% 28%,88% 50%,95% 24%,100% 44%,100% 100%,0 100%)}
-.fork{height:420vh}.fork .pin{display:grid;place-items:center;background:#120d0f}.fork svg{width:min(1180px,94vw);height:min(84svh,720px);overflow:visible}
-.fork svg path{fill:none;stroke:#f2e4c8;stroke-width:2.5;stroke-linecap:round}.fork svg .dash{stroke:#8a6a5c}.fork foreignObject{overflow:visible}
+.solid{background:#0d0d0c;position:relative}.solid::before{content:"";position:absolute;left:0;right:0;top:-69px;height:70px;background:#0d0d0c;clip-path:polygon(0 60%,6% 38%,13% 62%,22% 30%,31% 52%,40% 20%,52% 58%,61% 34%,70% 66%,79% 28%,88% 50%,95% 24%,100% 44%,100% 100%,0 100%)}
+.fork{height:420vh}.fork .pin{display:grid;place-items:center;background:#0d0d0c}.fork svg{width:min(1180px,94vw);height:min(84svh,720px);overflow:visible}
+.fork svg path{fill:none;stroke:#e4e3dd;stroke-width:2.5;stroke-linecap:round}.fork svg .dash{stroke:#77766f}.fork foreignObject{overflow:visible}
 .box{font:400 clamp(19px,1.9vw,25px)/1.28 "Averia Serif Libre",Georgia,serif;transition:opacity .5s,transform .7s;opacity:0;transform:translateY(16px)}.box.in{opacity:1;transform:none;margin:0;max-width:none}
-.box.bad{background:#d4523f;color:#fff4e2;padding:14px 18px;font-size:clamp(23px,2.3vw,31px)}.box.bad.in{transform:rotate(-1.5deg)}.box.lead{border:2px dashed #8a6a5c;padding:12px 16px;color:#b3a498}.box.new{border:2px solid #4fb0a2;padding:12px 16px}.box small{display:block;font:400 15px/1.4 "Averia Sans Libre",sans-serif;color:#b3a498;margin-bottom:4px}.box.bad small{color:#ffd9c4}
-.walk{height:520vh}.walk .pin{background:#120d0f}.rail{display:flex;height:100%;width:max-content;will-change:transform;align-items:stretch}
-.rail figure{height:100%;position:relative;margin:0;overflow:hidden}.rail img{height:100%;width:auto;display:block;max-width:none}.rail figcaption{position:absolute;left:0;bottom:0;margin:0;background:#120d0f;padding:10px 16px;font-size:14.5px;max-width:100%;color:#b3a498}
-.rail blockquote{margin:0;width:min(820px,86vw);align-self:center;padding:0 7vw;font:400 clamp(30px,4.6vw,66px)/1.08 "Averia Serif Libre",Georgia,serif}.rail blockquote cite{display:block;font:400 17px/1.5 "Averia Sans Libre",sans-serif;color:#b3a498;margin-top:24px}
-.one{height:340vh}.one .pin{background:#ecdbb8;color:#24120f;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:4vw;padding:0 max(4vw,16px)}.one canvas{width:100%;height:min(78svh,700px)}.one .big{font-size:clamp(40px,6vw,96px)}.one p{font-size:20px;margin:22px 0 0;max-width:26em}
-.list{padding:18vh max(4vw,16px) 12vh}.list ol{list-style:none;margin:6vh 0 0;padding:0}.list li{font:400 clamp(28px,5.4vw,82px)/1.02 "Averia Serif Libre",Georgia,serif;padding:.22em 0 .26em;border-top:1px solid var(--smoke);color:#f2e4c8;position:relative;transform:translateX(calc((1 - var(--p,1))*var(--from)));opacity:calc(.12 + .88*var(--p,1))}
-.list li::after{content:"";position:absolute;left:0;top:55%;height:.09em;width:calc(100%*clamp(0,(var(--p,1) - .75)*4,1)*var(--w));background:repeating-linear-gradient(100deg,#f2e4c8 0 9px,#b3a498 9px 11px)}
+.box.bad{background:#e4e3dd;color:#0d0d0c;padding:14px 18px;font-size:clamp(23px,2.3vw,31px)}.box.bad.in{transform:rotate(-1.5deg)}.box.lead{border:2px dashed #77766f;padding:12px 16px;color:#a3a29c}.box.new{border:2px solid #e4e3dd;padding:12px 16px}.box small{display:block;font:400 15px/1.4 "Averia Sans Libre",sans-serif;color:#a3a29c;margin-bottom:4px}.box.bad small{color:#5b5a54}
+.walk{height:520vh}.walk .pin{background:#0d0d0c}.rail{display:flex;height:100%;width:max-content;will-change:transform;align-items:stretch}
+.rail figure{height:100%;position:relative;margin:0;overflow:hidden}.rail img{height:100%;width:auto;display:block;max-width:none}.rail figcaption{position:absolute;left:0;bottom:0;margin:0;background:#0d0d0c;padding:10px 16px;font-size:14.5px;max-width:100%;color:#a3a29c}
+.rail blockquote{margin:0;width:min(820px,86vw);align-self:center;padding:0 7vw;font:400 clamp(30px,4.6vw,66px)/1.08 "Averia Serif Libre",Georgia,serif}.rail blockquote cite{display:block;font:400 17px/1.5 "Averia Sans Libre",sans-serif;color:#a3a29c;margin-top:24px}
+.one{height:340vh}.one .pin{background:#e4e3dd;color:#161614;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:4vw;padding:0 max(4vw,16px)}.one canvas{width:100%;height:min(78svh,700px)}.one .big{font-size:clamp(40px,6vw,96px)}.one p{font-size:20px;margin:22px 0 0;max-width:26em}
+.list{padding:18vh max(4vw,16px) 12vh}.list ol{list-style:none;margin:6vh 0 0;padding:0}.list li{font:400 clamp(28px,5.4vw,82px)/1.02 "Averia Serif Libre",Georgia,serif;padding:.22em 0 .26em;border-top:1px solid var(--smoke);color:#e4e3dd;position:relative;transform:translateX(calc((1 - var(--p,1))*var(--from)));opacity:calc(.12 + .88*var(--p,1))}
+.list li::after{content:"";position:absolute;left:0;top:55%;height:.09em;width:calc(100%*clamp(0,(var(--p,1) - .75)*4,1)*var(--w));background:repeating-linear-gradient(100deg,#e4e3dd 0 9px,#a3a29c 9px 11px)}
 #install{padding:16vh max(4vw,16px) 14vh}.os{display:flex;gap:26px;margin:34px 0 0}.os [aria-pressed=true]{background-color:var(--paper);color:var(--black)}.os button{padding-inline:16px}
-.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;border:2px solid var(--paper);margin:0 0 30px;align-items:stretch;background:#120d0f}.cmd pre{margin:0;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}.cmd button{border:0}
-.then{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 4vw;margin-top:50px}.then code{font-size:20px;color:#f2e4c8}.then p{margin:8px 0 0;color:#b3a498}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;border:2px solid var(--paper);margin:0 0 30px;align-items:stretch;background:#0d0d0c}.cmd pre{margin:0;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}.cmd button{border:0}
+.then{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 4vw;margin-top:50px}.then code{font-size:20px;color:#e4e3dd}.then p{margin:8px 0 0;color:#a3a29c}
 .end{min-height:92vh;display:flex;flex-direction:column;justify-content:flex-end;padding:20vh max(4vw,16px) 0}.end .plate{margin-bottom:9vh}.end ul{list-style:none;margin:0;padding:0;font-size:21px}.end li{padding:9px 0}
-footer{background:#120d0f;margin:0 calc(-1*max(4vw,16px));padding:18px max(4vw,16px);font-size:14.5px;color:#b3a498}
+footer{background:#0d0d0c;margin:0 calc(-1*max(4vw,16px));padding:18px max(4vw,16px);font-size:14.5px;color:#a3a29c}
 @media(max-width:820px){.one .pin{grid-template-columns:minmax(0,1fr);grid-template-rows:46% auto;align-content:center;gap:10px}.one canvas{height:100%;order:-1}.then{grid-template-columns:minmax(0,1fr)}.cmd{grid-template-columns:minmax(0,1fr)}.cmd button{border-top:2px solid var(--paper)}.box{font-size:16px}.box.bad{font-size:18px}.box small{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.tall{height:auto!important}.pin{position:relative;height:auto;min-height:90vh}.rail{width:auto;flex-direction:column}.rail figure{height:80vh}.rail blockquote{padding:9vh 5vw}.plate .thought>span{grid-area:auto}.plate .was{text-decoration:line-through;margin-bottom:14px}.box{opacity:1;transform:none}.list li{transform:none;opacity:1}}
 </style>
@@ -103,7 +103,7 @@ const grow=p=>{for(const[e,a,b]of paths){const q=part(p,a,b);e.style.strokeDasha
 // 56 changes in the weights, swinging to one direction
 const cut=$('cuts'),c=cut.getContext('2d');let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,lines=Array.from({length:56},()=>({a:rnd()*Math.PI*2,l:.55+rnd()*.45}));
 function swing(p){const d=Math.min(devicePixelRatio||1,2),w=cut.clientWidth,h=cut.clientHeight;if(cut.width!=Math.round(w*d)){cut.width=Math.round(w*d);cut.height=Math.round(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);const cols=8,cw=w/cols,ch=h/7,r=Math.min(cw,ch)*.46,to=-.62;c.lineCap='round';
- lines.forEach((q,i)=>{const e=part(p,.08+(i%cols)*.03+Math.floor(i/cols)*.03,.55+(i%cols)*.03+Math.floor(i/cols)*.02),k=e*e*(3-2*e),a=q.a+(to-q.a)*k,x=cw*(i%cols+.5),y=ch*(Math.floor(i/cols)+.5),l=r*(q.l+(1-q.l)*k);c.strokeStyle=`rgb(${[36+107*k,18+29*k,15+27*k].map(Math.round)})`;c.lineWidth=2+4*k;c.beginPath();c.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);c.quadraticCurveTo(x+(1-k)*8,y-(1-k)*8,x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()})}
+ lines.forEach((q,i)=>{const e=part(p,.08+(i%cols)*.03+Math.floor(i/cols)*.03,.55+(i%cols)*.03+Math.floor(i/cols)*.02),k=e*e*(3-2*e),a=q.a+(to-q.a)*k,x=cw*(i%cols+.5),y=ch*(Math.floor(i/cols)+.5),l=r*(q.l+(1-q.l)*k);c.strokeStyle='#161614';c.lineWidth=2+4*k;c.beginPath();c.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);c.quadraticCurveTo(x+(1-k)*8,y-(1-k)*8,x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()})}
 
 // scrolling
 const was=still?[]:split($('was')),now=still?[]:split($('now')),tall=[...document.querySelectorAll('.tall,.end')],items=[...document.querySelectorAll('.list li')],rail=$('rail');items.forEach((e,i)=>{e.style.setProperty('--from',(i%2?-1:1)*26+'vw');e.style.setProperty('--w',i==4?0:.62)});

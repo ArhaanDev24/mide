@@ -14,9 +14,9 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 say "Installing mide. It can take a few minutes the first time."
-if ! uv tool install --force --python 3.12 --torch-backend auto "mide[model] @ $site/$wheel"; then
+if ! uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 --torch-backend auto "mide[model] @ $site/$wheel"; then
   say "The full install didn't work here, so trying the small one. It checks models but can't run them."
-  uv tool install --force --python 3.12 "mide @ $site/$wheel"
+  uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 "mide @ $site/$wheel"
 fi
 uv tool update-shell >/dev/null 2>&1 || true
 

@@ -17,7 +17,7 @@ shutil.rmtree(out, ignore_errors=True)
 shutil.copytree(root / "site", out)
 (out / "static").mkdir()
 for p in (root / "src/mide/web/static").iterdir():
-    if not p.name.startswith("chat"):
+    if not p.name.startswith(("chat", "blue")):
         shutil.copy(p, out / "static")
 for name in ("install.sh", "install.ps1"):
     f = out / name

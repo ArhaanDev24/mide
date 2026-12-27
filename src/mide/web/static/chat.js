@@ -12,24 +12,6 @@ const pages = ['chat-page', 'check-page', 'lab-page'];
 const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); };
 addEventListener('hashchange', show); show();
 
-// The vein fills with colour while it is well and empties when a thought feeds on it.
-const vein = $('vein'), vc = vein.getContext('2d'), calmer = matchMedia('(prefers-reduced-motion: reduce)').matches; let level = 1, tick = 0, seen = 0;
-function pulse(t) {
-  if (!calmer) requestAnimationFrame(pulse); if (t - seen < 40 && seen) return; seen = t;
-  const w = vein.clientWidth, h = vein.clientHeight; if (!w || $('chat').hidden) return;
-  const d = Math.min(devicePixelRatio || 1, 2); if (vein.width != Math.round(w * d) || vein.height != Math.round(h * d)) { vein.width = Math.round(w * d); vein.height = Math.round(h * d); }
-  level += (mem.life - level) * .08; tick += busy ? .12 : .045; document.body.classList.toggle('drained', level < .5);
-  vc.setTransform(d, 0, 0, d, 0, 0); vc.clearRect(0, 0, w, h); vc.save(); vc.beginPath(); // a tube that is never quite straight
-  const L = y => 8 + Math.sin(y * .017) * 3 + Math.sin(y * .041) * 1.5, R = y => w - 8 + Math.sin(y * .015 + 1) * 3 + Math.sin(y * .037) * 1.5;
-  for (let y = 0; y <= h; y += 8) vc.lineTo(L(y), y); for (let y = h; y >= 0; y -= 8) vc.lineTo(R(y), y); vc.closePath(); vc.fillStyle = '#120d0f'; vc.fill(); vc.clip();
-  const top = h * (1 - level) + 4;
-  ['#8f2f2a', '#d9822b', '#e3ab3d'].forEach((c, i) => { vc.beginPath(); vc.moveTo(0, h); for (let x = 0; x <= w; x += 2) vc.lineTo(x, top + i * 9 + Math.sin(x * .3 + tick * 2 + i * 2) * 3); vc.lineTo(w, h); vc.closePath(); vc.fillStyle = c; vc.fill(); });
-  vc.strokeStyle = 'rgba(110,31,43,.75)'; vc.lineWidth = 1.6;
-  for (let i = 0; i < h / 13; i++) { const y = h - ((i * 13 + tick * 22) % (h + 13)); if (y < top + 26) continue; vc.beginPath(); for (let x = 0; x <= w; x += 3) vc.lineTo(x, y + Math.sin(x * .28 + i + tick) * 4); vc.stroke(); }
-  vc.restore();
-}
-if (calmer) setInterval(() => { seen = 0; level = mem.life; pulse(1); }, 500); else requestAnimationFrame(pulse);
-
 let docs = [], busy = false, bad = null, reply = null, step = 0;
 const stick = (box, n) => { const near = box.scrollHeight - box.scrollTop - box.clientHeight < 160; $(box == $('flow') ? 'nodes' : 'say').append(n); if (near) box.scrollTop = box.scrollHeight; };
 const say = (cls, text) => { $('hush').hidden = true; const n = el('div', 'turnx ' + cls, text); stick($('say'), n); return n; };

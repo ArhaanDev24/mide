@@ -10,10 +10,10 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "`nInstalling mide. It can take a few minutes the first time."
-uv tool install --force --python 3.12 --torch-backend auto "mide[model] @ $wheel"
+uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 --torch-backend auto "mide[model] @ $wheel"
 if ($LASTEXITCODE -ne 0) {
   Write-Host "`nThe full install didn't work here, so trying the small one. It checks models but can't run them."
-  uv tool install --force --python 3.12 "mide @ $wheel"
+  uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 "mide @ $wheel"
   if ($LASTEXITCODE -ne 0) { throw "mide could not be installed" }
 }
 uv tool update-shell | Out-Null

@@ -27,13 +27,13 @@ MAX_HISTORY = 12_000  # characters of earlier conversation sent back to the mode
 
 
 def _room(gb: float) -> None:
-    """GGUF files are squeezed. mide unpacks them to watch the thinking, which takes about 3.5 times the size."""
+    """GGUF weights stay packed in memory. Allow half as much again for the conversation and the safety models."""
     try:
         have = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
     except (AttributeError, ValueError, OSError):
         return
-    if gb * 3.5 > have:
-        raise CheckError(f"This model needs about {gb * 3.5:.0f} GB of memory once unpacked, and this computer has {have:.0f} GB.")
+    if gb * 1.5 + 2 > have:
+        raise CheckError(f"This model needs about {gb * 1.5 + 2:.0f} GB of memory, and this computer has {have:.0f} GB.")
 
 
 class NoTools:

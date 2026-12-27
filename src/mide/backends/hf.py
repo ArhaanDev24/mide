@@ -27,7 +27,7 @@ class SharedModel:
         self.tok = AutoTokenizer.from_pretrained(name, trust_remote_code=False, **load)
         if "gguf_file" not in load:
             load["use_safetensors"] = True
-        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16,
+        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32 if "gguf_file" in load else torch.bfloat16,
                                                           trust_remote_code=False, **load)
         self.model.to(self.device).eval()
         params = inspect.signature(self.model.forward).parameters

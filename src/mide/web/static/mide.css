@@ -3,7 +3,7 @@
 @font-face{font-family:"Averia Serif Libre";src:url(AveriaSerifLibre700.woff2);font-weight:700;font-display:swap}
 @font-face{font-family:"Averia Sans Libre";src:url(AveriaSansLibre400.woff2);font-weight:400;font-display:swap}
 @font-face{font-family:"Averia Sans Libre";src:url(AveriaSansLibre700.woff2);font-weight:700;font-display:swap}
-:root{color-scheme:dark;--black:#120d0f;--coal:#1d1518;--ash:#b3a498;--smoke:#54423f;--paper:#f2e4c8;--bone:#dccdb4;--sun:#e3ab3d;--sea:#4fb0a2;--blood:#d4523f}
+:root{color-scheme:dark;--black:#0d0d0c;--coal:#191918;--ash:#a3a29c;--smoke:#45443f;--paper:#e4e3dd;--bone:#cbcac3}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--black);color:var(--paper);font:17px/1.55 "Averia Sans Libre",Georgia,serif;overflow-x:clip}
@@ -16,7 +16,7 @@ a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:1px}
 .quiet{color:var(--ash)}.small{font-size:15px}
 .band{padding:clamp(40px,6vw,88px) max(5vw,18px)}
 .in{max-width:1240px;margin:0 auto}
-.light button.main,.light a.main{color:#f2e4c8}.light{background:#ecdbb8;color:#24120f;--ash:#6d4a3c;--smoke:#b99c78;--paper:#24120f;--black:#ecdbb8;--coal:#dcc89f;--sun:#8f2f2a}
+.light{background:#e4e3dd;color:#161614;--ash:#5b5a54;--smoke:#a9a8a0;--paper:#161614;--black:#e4e3dd;--coal:#d5d4cd}
 code,pre{font-family:ui-monospace,"Cascadia Mono",Menlo,monospace;font-size:14.5px;overflow-wrap:anywhere}
 button,select,input{font:inherit;color:inherit;border-radius:0}
 /* Buttons: ink spots soak through on hover, like damp eating paper */
@@ -27,17 +27,17 @@ transition:--h .55s cubic-bezier(.3,.1,.2,1),color .3s .12s}
 button:hover:not(:disabled),button:active:not(:disabled),a.ink:hover{--h:86px;color:var(--on)}
 button:active:not(:disabled),a.ink:active{transform:translateY(2px) skewX(-2deg)}
 button:disabled{color:var(--smoke);cursor:default}
-button.main,a.main{--ink:var(--black);--on:var(--sun);background-color:var(--sun);color:#1b0f0b;border-color:var(--sun);padding:10px 24px 8px;animation:damp 7s ease-in-out infinite alternate}
+button.main,a.main{--ink:var(--black);--on:var(--paper);background-color:var(--paper);color:var(--black);border-color:var(--paper);padding:10px 24px 8px;animation:damp 7s ease-in-out infinite alternate}
 @keyframes damp{from{--h:15px}to{--h:25px}}
 button.main:hover:not(:disabled),a.main:hover{animation:none}
 button.main:disabled{background-color:var(--smoke);border-color:var(--smoke);color:var(--black);animation:none}
 .wide{font-size:22px;padding:15px 34px 12px!important}.wide:hover{--h:130px!important}
 select,input[type=text],input[type=number]{background:transparent;border:0;border-bottom:1px solid var(--ash);padding:8px 2px;min-height:44px;width:100%}
-select option{background:#1d1518;color:#f2e4c8}
+select option{background:#191918;color:#e4e3dd}
 input::placeholder{color:var(--ash);opacity:1}
 input[type=checkbox]{appearance:none;width:20px;height:20px;border:1px solid var(--ash);margin:0;flex:none;cursor:pointer}
 input[type=checkbox]:checked{background:linear-gradient(45deg,transparent 45%,var(--paper) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--paper) 45% 55%,transparent 55%)}
-:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+:focus-visible{outline:2px solid var(--paper);outline-offset:3px}
 label{display:block;font-size:15px;color:var(--ash)}label>*{color:var(--paper);font-size:17px}
 label.tick{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--paper);font-size:16px;cursor:pointer}
 .scroll{overflow-x:auto}table{border-collapse:collapse;font-size:15px}th,td{text-align:left;font-weight:400;padding:8px 22px 8px 0;border-bottom:1px solid var(--smoke);white-space:nowrap}th{color:var(--ash)}
@@ -46,7 +46,7 @@ canvas.memory{display:block;width:100%;height:100%}
 .finding{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 18px;padding:14px 0;border-top:1px solid var(--smoke)}
 .finding b{font-weight:400;color:var(--ash)}
 .finding.danger b,.finding.warning b{font-weight:700;color:var(--black);background:var(--paper);justify-self:start;align-self:start;padding:0 7px}
-.finding.ok b{color:var(--sea)}.finding.danger b,.finding.warning b{background:var(--blood);color:#fff4e2}.finding.unused b{background:repeating-linear-gradient(-45deg,var(--paper) 0 5px,var(--ash) 5px 7px)}
+.finding.danger b{background:repeating-linear-gradient(-45deg,var(--paper) 0 5px,var(--ash) 5px 7px)}
 .finding p{margin:2px 0 0;color:var(--ash);overflow-wrap:anywhere}
 .finding.ok{color:var(--ash)}
 @media(max-width:520px){.finding{grid-template-columns:minmax(0,1fr)}}
