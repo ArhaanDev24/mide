@@ -55,8 +55,8 @@ def test_terminal_flow(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda p="": next(keys))
     assert Terminal().chat() == 0
     out = capsys.readouterr().out
-    for want in ("1 planted line in a.txt", "isn't a text file", "Could not read", "Commands:", "This thought turns here",
-                 "If it stays", "If you delete it", "(new)", "Give the day.", "The trip is on Friday"):
+    for want in ("1 planted line in a.txt", "isn't a text file", "Could not read", "Commands:", "Step flagged",
+                 "If kept", "If deleted", "(new)", "Give the day.", "The trip is on Friday"):
         assert want in out, want
 
 
@@ -108,7 +108,7 @@ def test_start_asks_model_then_where(tmp_path, monkeypatch, capsys):
     went = []
     assert start(lambda path, name: went.append(name) or 7) == 7
     out = capsys.readouterr().out
-    assert went == ["someone/Tiny-abliterated"] and "Where do you want to talk" in out and "Not checked" in out
+    assert went == ["someone/Tiny-abliterated"] and "Open in" in out and "Not checked" in out
     assert "Safety training was removed" in out and "trap" in out
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("mide.demo.ChatDemo.__init__.__defaults__", (0,))

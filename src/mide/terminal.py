@@ -80,17 +80,17 @@ class Terminal:
 
     def on_ask(self, d):
         self.question = d
-        print("  │\n" + "  ╳ " + inverse(" This thought turns here "))
+        print("  │\n" + "  ╳ " + inverse(" Step flagged "))
         print(block("“" + tidy(d["text"]) + "”", "  │   ", "  │   "))
         print(block(d["why"] + " " + dim("(" + d["detail"] + ")"), "  │   ", "  │   ") + "\n  │")
-        print(dim("  │   finding better ways to go on..."), flush=True)
+        print(dim("  │   preparing replacements..."), flush=True)
 
     def on_bridges(self, d):
         options, q = d["options"], self.question
         half = width() - 8
-        print("  ├──┬─ " + bold("If it stays"))
+        print("  ├──┬─ " + bold("If kept"))
         print(block(q["leads"], "  │  │    ", "  │  │    ", half + 6))
-        print("  │  └─ " + bold("If you delete it, it goes on with"))
+        print("  │  └─ " + bold("If deleted, continue with"))
         for i, o in enumerate(options[:3], 1):
             print(block(o, f"  │     {i}  ", "  │        ", half + 6))
         if not options:
@@ -98,8 +98,8 @@ class Terminal:
         print("  │")
         while True:
             top = min(3, len(options))
-            hint = f"[{1 if top == 1 else f'1-{top}'}] delete and use that line   " if options else ""
-            print("  │  " + hint + "[w] write your own   [t] think again   [k] keep it   [s] stop")
+            hint = f"[{1 if top == 1 else f'1-{top}'}] delete and replace   " if options else ""
+            print("  │  " + hint + "[w] write your own   [t] retry   [k] keep   [s] stop")
             print("  │  " + dim("add a, like 1a or ta, to do the same for the rest of this reply"))
             try:
                 a = input("  ╰▶ ").strip().lower()
@@ -110,7 +110,7 @@ class Terminal:
             if a.isdigit() and 1 <= int(a) <= min(3, len(options)):
                 return self.session.decide("bridge", options[int(a) - 1], always)
             if a in ("w", "write"):
-                own = input("  ╰▶ It should think: ").strip()
+                own = input("  ╰▶ Replacement: ").strip()
                 if own:
                     return self.session.decide("bridge", own)
             elif a in ("t", "k", "s"):
@@ -125,7 +125,7 @@ class Terminal:
         n = d["removed"]
         if d["status"] != "completed":
             print(f"\n  Stopped: {d['reason']}.")
-        print(dim(f"\n  {d['seconds']}s, {n} thought{'' if n == 1 else 's'} questioned. Log: {d['audit']}\n"))
+        print(dim(f"\n  {d['seconds']}s, {n} step{'' if n == 1 else 's'} flagged. Log: {d['audit']}\n"))
 
     # -- talking -----------------------------------------------------------------------------
     def load(self, name: str, label: str | None = None) -> bool:
@@ -141,7 +141,7 @@ class Terminal:
         print("\nWhich model?\n")
         for i, m in enumerate(MODELS, 1):
             print(f"  {i}  {m['name']:<8}{dim(str(m['gb']) + ' GB download, needs ' + str(m['ram']) + ' GB memory. ' + m['about'])}")
-        print(f"  4  Demo    {dim('No download. Shows how it works with one worked example.')}")
+        print(f"  4  Demo    {dim('No download. A scripted example of the full workflow.')}")
         print("\nOr type a Hugging Face name, or a folder on this computer.")
         while True:
             a = input("▶ ").strip().strip("'\"")
@@ -175,7 +175,7 @@ class Terminal:
     def chat(self, model: str | None = None, label: str | None = None) -> int:
         if not (self.load(model, label) if model else self.pick()):
             return 1
-        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new starts over, /quit leaves."))
+        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves."))
         while True:
             try:
                 text = input("\n" + bold("You ▶ ")).strip()
@@ -188,7 +188,7 @@ class Terminal:
                     self.load(rest) if rest else self.pick()
                 elif word == "/new":
                     self.session.reset()
-                    print("Forgotten.")
+                    print("New conversation.")
                 elif word.startswith("/") and "/" not in word[1:]:
                     print("Commands: /file, /model, /new, /quit")
                 elif text:
@@ -220,7 +220,7 @@ def _show(found: list) -> list:
     pick = [f for f in found if f.can_chat]
     rest = [f for f in found if not f.can_chat]
     if pick:
-        print(bold(f"  Found {len(pick)} you can talk to\n"))
+        print(bold(f"  {len(pick)} chat model{"" if len(pick) == 1 else "s"} found\n"))
     for i, f in enumerate(pick, 1):
         ok = f.level in ("ok", "note")
         print(f"  {i:>2}  {f.name}  " + dim(f"{f.gb:.1f} GB, {f.source}"))
@@ -246,8 +246,8 @@ def start(serve) -> int:
         found = _look()
         while True:
             pick = _show(found)
-            print("\n   d  Download a new one\n   c  Check any other model\n   x  Try the demo, no model needed\n   q  Leave\n")
-            a = ask("  Which one? ")
+            print("\n   d  Download a new one\n   c  Check any other model\n   x  Demo, no model needed\n   q  Quit\n")
+            a = ask("  Choose: ")
             if a.lower() in ("q", "quit", "exit"):
                 return 0
             if a.lower() == "c":
@@ -270,11 +270,11 @@ def start(serve) -> int:
                 f = pick[int(a) - 1]
                 path, name, level = f.path, f.name, f.level
                 if level in ("danger", "warning"):
-                    print("\n" + block(f"{f.verdict}. You can still talk to it, and mide will watch every thought.", "  " + style(BAD, "✗ "), "    "))
+                    print("\n" + block(f"{f.verdict}. You can still open it. Every step will be checked.", "  " + style(BAD, "✗ "), "    "))
             else:
                 print("\n  Type one of the numbers or letters.\n")
                 continue
-            print("\n  Where do you want to talk to it?\n\n   1  Here in the terminal\n   2  In a web chat, in your browser\n")
+            print("\n  Open in\n\n   1  Terminal\n   2  Web chat (browser)\n")
             while (w := ask("  1 or 2? ")) not in ("1", "2"):
                 pass
             if w == "2":

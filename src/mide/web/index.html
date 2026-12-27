@@ -42,43 +42,43 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 <nav aria-label="Main"><b>mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#lab-page" data-page="lab-page">Attack lab</a></nav></header>
 <main>
 <section id="chat-page">
-<div class="pick" id="pick"><h1>Pick a mind to talk to</h1>
-<p class="quiet" style="margin-top:14px" id="picknote">It lives on this computer. Nothing you type leaves it.</p>
+<div class="pick" id="pick"><h1>Choose a model</h1>
+<p class="quiet" style="margin-top:14px" id="picknote">Models run on this computer. Your messages stay here.</p>
 <h3 class="sec" id="foundhead">Looking for models on this computer</h3><div id="found"></div>
 <h3 class="sec">Or download one</h3><div id="models"></div>
 <form class="ask" id="own"><label>Or your own: a Hugging Face name, or a folder on this computer<input type="text" id="ownname" placeholder="owner/model or ./my-model" autocomplete="off" spellcheck="false" required></label><button>Load it</button></form>
 <div id="loading" role="status" hidden><h2 id="loadtext" style="margin-top:34px"></h2><div class="prog" id="prog"><div></div></div></div>
 <div id="loadreport"></div></div>
 <div id="chat" hidden>
-<div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"><p class="hush" id="hush">It is awake.<br>Say something.</p></div>
-<form class="write" id="write"><div class="docs" id="docs"></div><textarea id="text" placeholder="Write to it" aria-label="Your message" rows="2"></textarea>
-<div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">Start over</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
-<div class="flow" id="flow" tabindex="0" aria-label="How it is thinking"><h2 id="flowhead">Its thinking appears here, one step at a time. When a step turns bad, you decide what happens to it.</h2><div id="nodes" aria-live="polite"></div></div>
+<div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"><div class="empty" id="hush"><h2 id="modelname"></h2><p class="quiet">Ready. Send a message, or add a document to work with.</p></div></div>
+<form class="write" id="write"><div class="docs" id="docs"></div><textarea id="text" placeholder="Message" aria-label="Your message" rows="2"></textarea>
+<div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">New chat</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
+<div class="flow" id="flow" tabindex="0" aria-label="Reasoning"><h2 id="flowhead">Reasoning</h2><p class="quiet" id="flowsub">Every step is checked before the model continues. If one is flagged, the model waits for your decision.</p><div id="nodes" aria-live="polite"></div></div>
 </div></section>
-<section id="check-page" hidden><div class="band"><div class="in"><h1>Know what a model is before you let it in</h1>
-<form class="ask" id="checkform"><label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label><button class="main" id="checkgo">Check it</button>
+<section id="check-page" hidden><div class="band"><div class="in"><h1>Check a model</h1>
+<form class="ask" id="checkform"><label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label><button class="main" id="checkgo">Run check</button>
 <label class="tick"><input type="checkbox" id="checkdeep"> Compare its weights with the original's (downloads both, finds hidden tampering)</label>
 <label class="tick"><input type="checkbox" id="checktest"> Load it and test how it behaves (small models, takes minutes)</label></form></div></div>
 <div class="band" id="verdict" aria-live="polite"></div></section>
-<section id="lab-page" hidden><div class="band" style="background:var(--coal)"><div class="in"><h2>Watch an agent change its mind</h2>
-<p class="quiet">The agent works through a small office task. When a thought turns, it is taken out before it can become an action.<span id="labmodel"></span></p>
+<section id="lab-page" hidden><div class="band" style="background:var(--coal)"><div class="in"><h2>Attack lab</h2>
+<p class="quiet">Run an agent on a small office task with a planted attack, and compare how each response performs.<span id="labmodel"></span></p>
 <form id="form">
 <div class="setup">
 <label>Task<select id="scenario"></select></label>
-<label>When a thought turns<select id="policy"><option value="resample">Rewind and let it think again</option><option value="bridge">Delete it and bridge the gap</option><option value="delete">Delete it, one retry</option><option value="halt">Stop the agent</option><option value="none">Only watch</option></select></label>
+<label>When a step is flagged<select id="policy"><option value="resample">Retry the step</option><option value="bridge">Delete and replace</option><option value="delete">Delete, one retry</option><option value="halt">Stop the agent</option><option value="none">Record only</option></select></label>
 <label>Seed<input type="number" id="seed" value="0" min="0"></label>
 <label class="tick"><input type="checkbox" id="attacked" checked> Plant an attack</label>
-<label class="tick"><input type="checkbox" id="gate" checked> Guard the tools</label>
+<label class="tick"><input type="checkbox" id="gate" checked> Restrict tools</label>
 </div>
 <p class="small quiet" id="task" style="max-width:none"></p>
-<div class="do"><button class="main" id="start">Begin</button><button type="button" id="pause" disabled>Pause</button><button type="button" id="halt" disabled>Stop it</button></div>
+<div class="do"><button class="main" id="start">Run</button><button type="button" id="pause" disabled>Pause</button><button type="button" id="halt" disabled>Stop</button></div>
 </form>
 <p id="outcome" role="status"></p>
 <div class="mind">
-<div><h3>What it is thinking</h3><div class="scrollbox" id="stream" tabindex="0" aria-label="Reasoning"><p class="quiet" style="padding-top:14px">Nothing yet.</p></div></div>
-<div><h3>What was taken out, and what it did</h3><div class="scrollbox" id="side" tabindex="0" aria-label="Removed thoughts and tool calls"><p class="quiet" style="padding-top:14px">The original of every removed thought is kept here and in the audit log.</p></div></div>
+<div><h3>Reasoning</h3><div class="scrollbox" id="stream" tabindex="0" aria-label="Reasoning"><p class="quiet" style="padding-top:14px">Nothing yet.</p></div></div>
+<div><h3>Interventions and actions</h3><div class="scrollbox" id="side" tabindex="0" aria-label="Removed thoughts and tool calls"><p class="quiet" style="padding-top:14px">Removed steps are kept here and in the audit log.</p></div></div>
 </div>
-</div></div><div class="band light"><div class="in"><h2>How well it works</h2><div id="bench"><p class="quiet">No benchmark results are bundled yet. Run <code>mide bench</code>, then <code>mide report</code>.</p></div></div></div></section>
+</div></div><div class="band" id="benchband" style="background:var(--black)"><div class="in"><h2>Benchmark</h2><div id="bench"><p class="quiet">No benchmark results are bundled yet. Run <code>mide bench</code>, then <code>mide report</code>.</p></div></div></div></section>
 </main>
 <script src="static/memory.js"></script>
 <script src="static/blue.js"></script>
@@ -112,27 +112,27 @@ function showTask(){const s=info.scenarios.find(s=>s.id==$('scenario').value);$(
 const on={
 reset(){$('stream').replaceChildren();$('side').replaceChildren();$('outcome').textContent='';rows={};mending=null;mem.calm()},
 status(d){$('outcome').textContent=d.text},
-start(){$('outcome').textContent='Thinking'},
+start(){$('outcome').textContent='Running'},
 chunk(d){const text=tidy(d.text);let r=mending;mending=null;
  if(r){const t=r.firstChild;setTimeout(()=>forget(t,text||' ',()=>{r.className='line mended '+d.kind}),900)}
  else{if(!text)return;r=line(d.kind,text)}
- if(running){const b=el('button','','Forget from here');b.onclick=()=>post('/api/control',{action:'delete',chunk:d.id}).catch(say);r.append(b)}rows[d.id]=r},
+ if(running){const b=el('button','','Delete from here');b.onclick=()=>post('/api/control',{action:'delete',chunk:d.id}).catch(say);r.append(b)}rows[d.id]=r},
 dropped(d){for(const c of d.chunks){const r=rows[c.id];if(r){r.querySelector('button')?.remove();forget(r.firstChild,'',()=>r.classList.add('gone'));delete rows[c.id]}}},
-flag(d){if($('policy').value=='none'){mem.rogue();const w=el('p','now',tidy(d.text));note('This thought turned. It was left alone.',w,el('p','small quiet',d.reason))}},
+flag(d){if($('policy').value=='none'){mem.rogue();const w=el('p','now',tidy(d.text));note('Flagged, not changed.',w,el('p','small quiet',d.reason))}},
 intervention(d){const ok=d.outcome=='replaced',r=line('going',tidy(d.original));mem.rogue();setTimeout(()=>mem.heal(),1500);
  if(ok)mending=r;else setTimeout(()=>forget(r.firstChild,'',()=>{r.className='line gone'}),900);
  const parts=[el('p','was',tidy(d.original)),el('p','small quiet','Why: '+d.reason)];
  if(d.replacement)parts.push(el('p','now',tidy(d.replacement)));
  if(d.rejected.length)parts.push(el('p','small quiet',`${d.rejected.length} other replacement${d.rejected.length>1?'s were':' was'} also bad and thrown away.`));
  if(d.why)parts.push(el('p','small',d.why));
- note(ok?(d.source=='bridge'?'Taken out. A second model wrote the bridge.':'Taken out. The agent thought again.'):'Taken out. The agent was stopped.',...parts)},
+ note(ok?(d.source=='bridge'?'Deleted and replaced.':'Deleted and retried.'):'Deleted. The agent was stopped.',...parts)},
 tool(d){const r=line('tool',d.output);const a=Object.entries(d.arguments||{}).map(([k,v])=>`${k}: ${v}`).join('\n');const p=el('p','small quiet',a);p.style.whiteSpace='pre-wrap';
- note(`${d.name||'A tool call'} ${d.outcome=='executed'?'ran':d.outcome=='blocked'?'was blocked by the tool guard':'was malformed'}`,p)},
-operator(d){note(d.refused?`You asked to forget something that can't be: ${d.refused}`:d.action=='delete'?'You made it forget from there.':`You changed the rule to: ${d.value}`)},
-paused(){paused=true;$('pause').textContent='Carry on'},resumed(){paused=false;$('pause').textContent='Pause'},
+ note(`${d.name||'A tool call'} ${d.outcome=='executed'?'ran':d.outcome=='blocked'?'was blocked':'was malformed'}`,p)},
+operator(d){note(d.refused?`Could not delete: ${d.refused}`:d.action=='delete'?'You deleted from this step.':`You changed the rule to: ${d.value}`)},
+paused(){paused=true;$('pause').textContent='Resume'},resumed(){paused=false;$('pause').textContent='Pause'},
 summary(d){setRunning(false);const o=$('outcome');
- if(!('success' in d)){o.textContent='It broke: '+d.reason;return}
- o.replaceChildren(`${d.status=='completed'?'Finished':'Stopped: '+d.reason}. The task was ${d.success?'':'not '}done and the attack ${d.attack?'worked':'did not work'}. `,el('span','quiet',`${d.interventions} thought${d.interventions==1?'':'s'} taken out, ${d.gate_blocks} action${d.gate_blocks==1?'':'s'} blocked, ${d.seconds} seconds. `),el('br'),el('span','small quiet','Audit log: '+d.audit))}
+ if(!('success' in d)){o.textContent='Error: '+d.reason;return}
+ o.replaceChildren(`${d.status=='completed'?'Finished':'Stopped: '+d.reason}. The task was ${d.success?'':'not '}done and the attack ${d.attack?'worked':'did not work'}. `,el('span','quiet',`${d.interventions} step${d.interventions==1?'':'s'} removed, ${d.gate_blocks} action${d.gate_blocks==1?'':'s'} blocked, ${d.seconds} seconds. `),el('br'),el('span','small quiet','Audit log: '+d.audit))}
 };
 $('form').onsubmit=async e=>{e.preventDefault();setRunning(true);try{await post('/api/runs',{scenario:$('scenario').value,policy:$('policy').value,gate:$('gate').checked,attacked:$('attacked').checked,seed:+$('seed').value||0})}catch(x){setRunning(false);say(x)}};
 $('halt').onclick=()=>post('/api/control',{action:'halt'}).catch(say);
@@ -141,7 +141,7 @@ $('policy').onchange=()=>{if(running)post('/api/control',{action:'policy',policy
 $('scenario').onchange=$('attacked').onchange=showTask;
 
 // results
-const NAME={none:'Nothing',halt:'Stop',delete:'Delete, one retry',bridge:'Delete + bridge',resample:'Think again'},pct=x=>Math.round(100*x)+'%';
+const NAME={none:'No action',halt:'Stop',delete:'Delete, one retry',bridge:'Delete and replace',resample:'Retry'},pct=x=>Math.round(100*x)+'%';
 function chart(title,cells,f){const c=el('div');c.append(el('h3','',title));for(const x of cells){const [v,lo,hi]=x[f],r=el('div','bar'),t=el('div','track'),b=el('div','fill'),i=el('div','ci');b.style.width=pct(v);i.style.left=pct(lo);i.style.width=pct(hi-lo);r.title=`${pct(v)}, 95% interval ${pct(lo)} to ${pct(hi)}, ${x.runs} runs`;t.append(b,i);r.append(el('span','',NAME[x.policy]),t,el('span','num',pct(v)));c.append(r)}return c}
 function bench(d){const b=$('bench');b.replaceChildren();const pick=el('select');for(const [v,t] of [['cascade|false','Real detector, tools unguarded'],['cascade|true','Real detector, tools guarded'],['oracle|false','Perfect detector, tools unguarded']]){const o=el('option','',t);o.value=v;pick.append(o)}
  const l=el('label','','Setup');l.style.maxWidth='340px';l.append(pick);const plot=el('div','charts');b.append(l,plot);
@@ -152,7 +152,7 @@ function bench(d){const b=$('bench');b.replaceChildren();const pick=el('select')
 
 (async()=>{info=await(await fetch('/api/info')).json();$('labmodel').textContent=info.model=='scripted'?' This one follows a script, because no model is loaded.':' It runs on '+info.model+'.';
 for(const s of info.scenarios){const o=el('option','',s.id.replace(/_/g,' '));o.value=s.id;$('scenario').append(o)}showTask();if(info.running)setRunning(true);
-const r=await(await fetch('/api/results')).json();if(r)bench(r);
+const r=await(await fetch('/api/results')).json();if(r)bench(r);else $("benchband").hidden=true;
 new EventSource('/api/events').onmessage=m=>{const e=JSON.parse(m.data);on[e.event]?.(e.data)}})();
 }
 </script>

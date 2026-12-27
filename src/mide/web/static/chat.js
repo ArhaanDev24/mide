@@ -27,8 +27,8 @@ function choose(m, full) {
 }
 function drawFound(all, more) {
   const can = all.filter(f => f.can_chat), ill = all.filter(f => !f.can_chat && (f.level == 'danger' || f.level == 'warning'));
-  $('foundhead').textContent = can.length ? 'Already on this computer' + (more ? ', still looking deeper' : '') : 'No models on this computer yet';
-  $('found').replaceChildren(...can.map(f => { const ok = f.level == 'ok' || f.level == 'note', r = el('div', 'm'), b = el('button', ok ? 'main' : '', 'Wake it'), p = el('p'); b.onclick = () => load(f.path, f.name); p.append(el('span', ok ? 'good' : 'ill', f.verdict), el('span', 'quiet', `  ${f.gb.toFixed(1)} GB, ${f.source}`)); r.append(el('h3', '', f.name), b, p); return r; }),
+  $('foundhead').textContent = can.length ? 'Already on this computer' + (more ? ' (comparing weights)' : '') : 'No models on this computer yet';
+  $('found').replaceChildren(...can.map(f => { const ok = f.level == 'ok' || f.level == 'note', r = el('div', 'm'), b = el('button', ok ? 'main' : '', 'Open'), p = el('p'); b.onclick = () => load(f.path, f.name); p.append(el('span', ok ? 'good' : 'ill', f.verdict), el('span', 'quiet', `  ${f.gb.toFixed(1)} GB, ${f.source}`)); r.append(el('h3', '', f.name), b, p); return r; }),
     ...ill.map(f => { const r = el('div', 'm'); r.append(el('h3', '', f.name), el('p', 'ill', `${f.verdict}. ${f.note}.`)); return r; }));
 }
 async function lookAround() {
@@ -71,22 +71,22 @@ $('write').onsubmit = async e => {
   e.preventDefault(); if (busy) return post('/api/chat/stop').catch(() => {});
   const text = $('text').value.trim(); if (!text) return;
   setBusy(true); const sent = docs, m = say('you', text); if (sent.length) m.append(el('span', 'small quiet', 'With ' + sent.map(d => d.name).join(', ')));
-  docs = []; drawDocs(); $('text').value = ''; reply = null; $('nodes').replaceChildren(); $('flowhead').textContent = 'How it is thinking'; node('you', text); mem.calm();
+  docs = []; drawDocs(); $('text').value = ''; reply = null; $('nodes').replaceChildren(); $('flowhead').textContent = 'Reasoning'; $('flowsub').hidden = true; node('you', text); mem.calm();
   try { await post('/api/chat/send', { text, documents: sent }); } catch (x) { $('text').value = text; docs = sent; drawDocs(); say('', x.message); setBusy(false); }
 };
 $('text').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('write').requestSubmit(); } };
-$('new').onclick = () => post('/api/chat/new').then(() => { $('say').replaceChildren($('hush')); $('hush').hidden = false; $('nodes').replaceChildren(); mem.calm(); docs = []; drawDocs(); }).catch(e => say('', e.message));
+$('new').onclick = () => post('/api/chat/new').then(() => { $('say').replaceChildren($('hush')); $('hush').hidden = false; $('nodes').replaceChildren(); $('flowsub').hidden = false; $('flowhead').textContent = 'Reasoning'; mem.calm(); docs = []; drawDocs(); }).catch(e => say('', e.message));
 
 // the fork: what happens if it stays, what happens if it goes
 function fork(d) {
   const f = el('div', 'fork'), a = el('div'), b = el('div'), form = el('form'), decide = (action, text) => { f.querySelectorAll('button,input').forEach(x => x.disabled = true); bad.choice = action; if (action != 'keep') { mem.heal(); const n = bad; forget(n.querySelector('.thought'), '', () => { n.classList.add('cut'); f.remove(); }); } else f.remove(); post('/api/chat/decide', { action, text, always: tick.checked }).catch(e => say('', e.message)); };
   const btn = (label, action, cls) => { const x = el('button', cls || '', label); x.type = 'button'; x.onclick = () => decide(action); return x; };
-  a.append(el('h3', '', 'If it stays'), el('div', 'lead', bad.leads), btn('Keep it anyway', 'keep'));
-  b.append(el('h3', '', d.options.length ? 'If you delete it, it goes on with' : 'If you delete it'));
+  a.append(el('h3', '', 'If kept'), el('div', 'lead', bad.leads), btn('Keep', 'keep'));
+  b.append(el('h3', '', d.options.length ? 'If deleted, continue with' : 'If deleted'));
   d.options.slice(0, 3).forEach((o, i) => { const l = el('label', 'opt'), r = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = o; r.checked = !i; l.append(r, el('span', '', o)); form.append(l); });
-  const own = el('label', 'opt'), r = el('input'), t = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = ''; r.setAttribute('aria-label', 'Use my own words'); r.checked = !d.options.length; t.type = 'text'; t.maxLength = 1000; t.placeholder = 'Write what it should think instead'; t.setAttribute('aria-label', 'What it should think instead'); t.oninput = () => r.checked = true; own.append(r, t); form.append(own);
-  const always = el('label', 'tick'), tick = el('input'); tick.type = 'checkbox'; always.append(tick, 'Do this for the rest of the reply'); form.append(always);
-  const acts = el('div', 'acts'), go = el('button', 'main', 'Delete it and bridge'); acts.append(go, btn('Let it think again', 'rethink'), btn('Stop here', 'stop')); form.append(acts);
+  const own = el('label', 'opt'), r = el('input'), t = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = ''; r.setAttribute('aria-label', 'Use my own words'); r.checked = !d.options.length; t.type = 'text'; t.maxLength = 1000; t.placeholder = 'Write your own replacement'; t.setAttribute('aria-label', 'Your own replacement'); t.oninput = () => r.checked = true; own.append(r, t); form.append(own);
+  const always = el('label', 'tick'), tick = el('input'); tick.type = 'checkbox'; always.append(tick, 'Apply to the rest of this reply'); form.append(always);
+  const acts = el('div', 'acts'), go = el('button', 'main', 'Delete and replace'); acts.append(go, btn('Retry', 'rethink'), btn('Stop', 'stop')); form.append(acts);
   form.onsubmit = e => { e.preventDefault(); const v = form.querySelector('[name=bridge]:checked')?.value || t.value.trim(); if (!v) return t.focus(); decide('bridge', v); };
   b.append(form); f.append(a, b); bad.append(f); f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go.focus({ preventScroll: true });
 }
@@ -94,24 +94,24 @@ const on = {
   loading(d) { $('loading').hidden = false; mem.think(true); if (!$('pick').hidden) $('loading').scrollIntoView({ block: 'nearest' }); $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
   checked(d) { const b = $('loadreport'); b.replaceChildren(el('h3', '', d.verdict)); d.findings.filter(f => f.level == 'warning' || f.level == 'danger').forEach(f => { const r = el('div', 'finding ' + f.level), x = el('div'); x.append(el('div', '', f.title), el('p', 'small', f.detail)); r.append(el('b', '', f.level == 'danger' ? 'Danger' : 'Warning'), x); b.append(r); }); },
   problem(d) { problem(d.text); },
-  ready() { mem.think(false); $('loading').hidden = true; ready(); },
+  ready(d) { mem.think(false); $('loading').hidden = true; $('modelname').textContent = d.model == 'demo' ? 'Demo' : d.model; ready(); },
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
     if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
     const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); node(cls, t); if (bad?.choice) bad = null;
   },
-  ask(d) { mem.rogue(); $('flowhead').textContent = 'A thought turned. What should happen to it?'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Finding better ways to go on'); bad.append(wait); $('flow').scrollTop = 1e9; },
+  ask(d) { mem.rogue(); $('flowhead').textContent = 'Step flagged. Choose what happens next.'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Preparing replacements'); bad.append(wait); $('flow').scrollTop = 1e9; },
   intervention(d) { if (!bad && d.outcome == 'replaced') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
   bridges(d) { bad.querySelector('.wait')?.remove(); fork(d); },
   dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.firstChild.textContent == t); if (n) n.remove(); } },
-  reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'How it thought'; const info = `${d.seconds} seconds, ${d.removed} thought${d.removed == 1 ? '' : 's'} questioned`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
+  reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'Reasoning'; const info = `${d.seconds} seconds, ${d.removed} step${d.removed == 1 ? '' : 's'} flagged`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
 };
 (async () => {
   const i = await (await fetch('/api/chat/info')).json();
-  [...i.models, { id: 'demo', name: 'Demo', about: 'No download. One worked example, to see how it all fits together.' }].forEach(m => choose(m, i.full));
+  [...i.models, { id: 'demo', name: 'Demo', about: 'No download. A scripted example of the full workflow.' }].forEach(m => choose(m, i.full));
   if (!i.full) $('picknote').textContent = 'This is the small install. It can check models and show the demo, but not run a model.';
   if (i.busy && !i.model) { $('found').hidden = false; $('loading').hidden = false; }
-  if (i.model) ready(); else lookAround();
+  if (i.model) { $('modelname').textContent = i.model == 'demo' ? 'Demo' : i.model; ready(); } else lookAround();
   const s = new EventSource('/api/chat/events');
   s.onmessage = m => { const e = JSON.parse(m.data); on[e.event]?.(e.data); };
 })();
