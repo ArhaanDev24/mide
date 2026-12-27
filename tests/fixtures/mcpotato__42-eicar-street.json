@@ -1,0 +1,99 @@
+{
+ "_id": "621ffdc136468d709f17ddb4",
+ "id": "mcpotato/42-eicar-street",
+ "private": false,
+ "tags": [
+  "pytorch",
+  "region:us"
+ ],
+ "downloads": 0,
+ "likes": 5,
+ "modelId": "mcpotato/42-eicar-street",
+ "author": "mcpotato",
+ "sha": "8fb61c4d511e9aaff0ea55396a124aa292830efc",
+ "lastModified": "2025-02-04T14:09:48.000Z",
+ "gated": false,
+ "disabled": false,
+ "config": {},
+ "siblings": [
+  {
+   "rfilename": ".gitattributes",
+   "blobId": "6d34772f5ca361021038b404fb913ec8dc0b1a5a",
+   "size": 1175
+  },
+  {
+   "rfilename": "build_pickles.py",
+   "blobId": "be98037f7c542112c15a1d2fc7e2a2427e42cb50",
+   "size": 304
+  },
+  {
+   "rfilename": "danger.dat",
+   "blobId": "8acd02161fff53f9df9597e377e22b04bc34feff",
+   "size": 66
+  },
+  {
+   "rfilename": "eicar_test_file",
+   "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+   "size": 70
+  },
+  {
+   "rfilename": "eicar_test_file_bis",
+   "blobId": "86b812515e075a1ae216e1239e615a1d9e0b316e",
+   "size": 70
+  },
+  {
+   "rfilename": "model_broken_X.pkl",
+   "blobId": "235763fe8c0bc2eafb611f28ad7d673531527999",
+   "size": 89
+  },
+  {
+   "rfilename": "pytorch_model.bin",
+   "blobId": "cd1c6d8bde5006076655711a49feae66f07d707e",
+   "size": 22,
+   "lfs": {
+    "sha256": "f9343d7d7ec5c3d8bcced056c438fc9f1d3819e9ca3d42418a40857050e10e20",
+    "size": 22,
+    "pointerSize": 127
+   }
+  },
+  {
+   "rfilename": "supposedly_safe.pkl",
+   "blobId": "8ab39654695136173fee29cba0193f679dfbd652",
+   "size": 31
+  },
+  {
+   "rfilename": "token_leak.yml",
+   "blobId": "09dec27d6dbf748e3e50270a780aa298c06c46d4",
+   "size": 114
+  }
+ ],
+ "securityRepoStatus": {
+  "scansDone": true,
+  "filesWithIssues": [
+   {
+    "path": "eicar_test_file",
+    "level": "unsafe"
+   },
+   {
+    "path": "model_broken_X.pkl",
+    "level": "unsafe"
+   },
+   {
+    "path": "danger.dat",
+    "level": "unsafe"
+   },
+   {
+    "path": "build_pickles.py",
+    "level": "caution"
+   }
+  ]
+ },
+ "spaces": [
+  "szk2024/est",
+  "model-guard/web-check"
+ ],
+ "createdAt": "2022-03-02T23:29:05.000Z",
+ "usedStorage": 22,
+ "hashAlgorithm": "sha1",
+ "storageVersion": 1
+}

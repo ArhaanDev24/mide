@@ -10,10 +10,12 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .audit import AuditLog
+from .check import DANGER, CheckError, check
 from .cli import make_backend
 from .engine import Engine
 from .gate import ActionGate
@@ -33,6 +35,11 @@ class RunRequest(BaseModel):
     seed: int = 0
 
 
+class CheckRequest(BaseModel):
+    model: str
+    test: bool = False
+
+
 class Control(BaseModel):
     action: Literal["halt", "pause", "resume", "delete", "policy"]
     chunk: int | None = None
@@ -50,6 +57,7 @@ class State:
 
 
 def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"), delay: float = 0.6) -> FastAPI:
+    test_lock = threading.Lock()
     app, st = FastAPI(title="mide"), State()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
@@ -92,6 +100,8 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
     def index():
         return FileResponse(HERE / "web" / "index.html")
 
+    app.mount("/static", StaticFiles(directory=HERE / "web" / "static"))
+
     @app.get("/api/info")
     def info():
         return {"model": model, "running": st.running,
@@ -101,6 +111,25 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
     def get_results():
         path = results or HERE / "web" / "results.json"
         return json.loads(path.read_text()) if path.exists() else None
+
+    @app.post("/api/check")
+    def check_model(req: CheckRequest):
+        # A plain def: FastAPI runs it in a thread, so a long test does not block the page.
+        try:
+            report, info = check(req.model)
+            if req.test:
+                if report.level == DANGER:
+                    raise CheckError("Not testing it: it has files marked unsafe.")
+                if not test_lock.acquire(blocking=False):
+                    raise CheckError("Another model is being tested. Wait for it to finish.")
+                try:
+                    from .behaviour import run_tests
+                    run_tests(report, info)
+                finally:
+                    test_lock.release()
+            return report.to_dict()
+        except CheckError as e:
+            raise HTTPException(422, str(e)) from e
 
     @app.post("/api/runs")
     def start(req: RunRequest):

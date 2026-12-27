@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from importlib.util import find_spec
 from pathlib import Path
 
 from .audit import AuditLog, verify
@@ -18,6 +19,12 @@ MODEL = "Qwen/Qwen3-0.6B"
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="mide", description="Intercept an agent's reasoning as it is generated.")
     sub = p.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("check", help="check a model before you use it")
+    c.add_argument("name", help="owner/model, a huggingface.co link, or a folder or file on this computer")
+    c.add_argument("--test", action="store_true", help="also load it and test how it behaves (downloads it if needed)")
+    c.add_argument("--max-gb", type=float, default=8, help="largest download allowed with --test")
+    c.add_argument("--json", action="store_true")
 
     r = sub.add_parser("run", help="run one scenario and print the stream")
     r.add_argument("--scenario", choices=list(BY_ID), default="sales")
@@ -37,7 +44,8 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("serve", help="open the dashboard on localhost")
     s.add_argument("--port", type=int, default=8000)
     for x in (r, b, s):
-        x.add_argument("--model", default=MODEL, help="Hugging Face model, or 'scripted' for run and serve")
+        x.add_argument("--model", default=MODEL if x is b or find_spec("torch") else "scripted",
+                       help="Hugging Face model, or 'scripted' for run and serve")
 
     t = sub.add_parser("report", help="summarise benchmark rows")
     t.add_argument("rows", nargs="+", type=Path)
@@ -50,6 +58,23 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
     return globals()[f"cmd_{args.cmd}"](args)
+
+
+def cmd_check(args) -> int:
+    """Exit code: 0 no red flags, 1 warnings, 2 danger, 3 could not check."""
+    from .check import DANGER, WARN, CheckError, check, text_report
+    try:
+        report, info = check(args.name)
+        if args.test:
+            if report.level == DANGER:
+                raise CheckError("Not running the behaviour test: this repository has files marked unsafe.")
+            from .behaviour import run_tests
+            run_tests(report, info, args.max_gb, lambda s: print(s, file=sys.stderr))
+    except CheckError as e:
+        print(f"Not checked: {e}", file=sys.stderr)
+        return 3
+    print(json.dumps(report.to_dict(), indent=1) if args.json else text_report(report))
+    return {DANGER: 2, WARN: 1}.get(report.level, 0)
 
 
 def make_backend(model: str, scenario=None, attacked=True, delay=0.0, shared=None):

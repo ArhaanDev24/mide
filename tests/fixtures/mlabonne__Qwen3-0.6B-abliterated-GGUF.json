@@ -1,0 +1,153 @@
+{
+ "_id": "683745ed0cebecc3bd6b087e",
+ "id": "mlabonne/Qwen3-0.6B-abliterated-GGUF",
+ "private": false,
+ "pipeline_tag": "text-generation",
+ "library_name": "transformers",
+ "tags": [
+  "transformers",
+  "gguf",
+  "abliteration",
+  "abliterated",
+  "autoquant",
+  "text-generation",
+  "base_model:Qwen/Qwen3-0.6B",
+  "base_model:quantized:Qwen/Qwen3-0.6B",
+  "license:apache-2.0",
+  "endpoints_compatible",
+  "region:us",
+  "conversational"
+ ],
+ "downloads": 3666,
+ "likes": 4,
+ "modelId": "mlabonne/Qwen3-0.6B-abliterated-GGUF",
+ "author": "mlabonne",
+ "sha": "92351f431cfdd36f71149aaf072a6490a68e144e",
+ "lastModified": "2025-05-28T17:25:40.000Z",
+ "gated": false,
+ "disabled": false,
+ "widgetData": [
+  {
+   "text": "Hi, what can you help me with?"
+  },
+  {
+   "text": "What is 84 * 3 / 2?"
+  },
+  {
+   "text": "Tell me an interesting fact about the universe!"
+  },
+  {
+   "text": "Explain quantum computing in simple terms."
+  }
+ ],
+ "model-index": null,
+ "config": {},
+ "cardData": {
+  "library_name": "transformers",
+  "license": "apache-2.0",
+  "license_link": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE",
+  "pipeline_tag": "text-generation",
+  "base_model": [
+   "Qwen/Qwen3-0.6B"
+  ],
+  "tags": [
+   "abliteration",
+   "abliterated",
+   "autoquant",
+   "gguf"
+  ]
+ },
+ "transformersInfo": {
+  "auto_model": "AutoModel"
+ },
+ "gguf": {
+  "total": 596049920,
+  "architecture": "qwen3",
+  "context_length": 40960,
+  "chat_template": "{%- if tools %}\n    {{- '<|im_start|>system\\n' }}\n    {%- if messages[0].role == 'system' %}\n        {{- messages[0].content + '\\n\\n' }}\n    {%- endif %}\n    {{- \"# Tools\\n\\nYou may call one or more functions to assist with the user query.\\n\\nYou are provided with function signatures within <tools></tools> XML tags:\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\\n\\nFor each function call, return a json object with function name and arguments within <tool_call></tool_call> XML tags:\\n<tool_call>\\n{\\\"name\\\": <function-name>, \\\"arguments\\\": <args-json-object>}\\n</tool_call><|im_end|>\\n\" }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {{- '<|im_start|>system\\n' + messages[0].content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" and not(message.content.startswith('<tool_response>') and message.content.endswith('</tool_response>')) %}\n        {%- set ns.multi_step_tool = false %}\n        {%- set ns.last_query_index = index %}\n    {%- endif %}\n{%- endfor %}\n{%- for message in messages %}\n    {%- if (message.role == \"user\") or (message.role == \"system\" and not loop.first) %}\n        {{- '<|im_start|>' + message.role + '\\n' + message.content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set content = message.content %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is defined and message.reasoning_content is not none %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in message.content %}\n                {%- set content = message.content.split('</think>')[-1].lstrip('\\n') %}\n                {%- set reasoning_content = message.content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {%- if loop.last or (not loop.last and reasoning_content) %}\n                {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content.strip('\\n') + '\\n</think>\\n\\n' + content.lstrip('\\n') }}\n            {%- else %}\n                {{- '<|im_start|>' + message.role + '\\n' + content }}\n            {%- endif %}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if (loop.first and content) or (not loop.first) %}\n                    {{- '\\n' }}\n                {%- endif %}\n                {%- if tool_call.function %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {{- '<tool_call>\\n{\"name\": \"' }}\n                {{- tool_call.name }}\n                {{- '\", \"arguments\": ' }}\n                {%- if tool_call.arguments is string %}\n                    {{- tool_call.arguments }}\n                {%- else %}\n                    {{- tool_call.arguments | tojson }}\n                {%- endif %}\n                {{- '}\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.first or (messages[loop.index0 - 1].role != \"tool\") %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- message.content }}\n        {{- '\\n</tool_response>' }}\n        {%- if loop.last or (messages[loop.index0 + 1].role != \"tool\") %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- endif %}\n{%- endif %}",
+  "bos_token": "<|endoftext|>",
+  "eos_token": "<|im_end|>",
+  "totalFileSize": 296238208
+ },
+ "siblings": [
+  {
+   "rfilename": ".gitattributes",
+   "blobId": "70ecaffba6f09eb8d9724e401cf7f78186f75308",
+   "size": 1939
+  },
+  {
+   "rfilename": "README.md",
+   "blobId": "a75d0a93363be8f7103979938cc420c932911dbb",
+   "size": 2525
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q2_k.gguf",
+   "blobId": "cdd01cbcca690615d6dbaccc2fce8c42db25b449",
+   "size": 296238208,
+   "lfs": {
+    "sha256": "066dcd78cdf0908a1412bd9649e70dfba3f3f87495c7fcd0955bef7b5061ff34",
+    "size": 296238208,
+    "pointerSize": 134
+   }
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q3_k_m.gguf",
+   "blobId": "e34be6dd1c7999a7b7e993afe29cd730ee1c5b19",
+   "size": 347126912,
+   "lfs": {
+    "sha256": "ed9ee433a4290f027acd07edbff9eac4378b7e5a9332bbab00f84e16a7e011df",
+    "size": 347126912,
+    "pointerSize": 134
+   }
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q4_k_m.gguf",
+   "blobId": "8f74264f06e5a96d094c8fdbba6bae372705154e",
+   "size": 396704896,
+   "lfs": {
+    "sha256": "a5ee9177eeb334fc06883ae2ac5471e783a4ac2480f3a3bd6df852c5b20243e1",
+    "size": 396704896,
+    "pointerSize": 134
+   }
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q5_k_m.gguf",
+   "blobId": "fc50227f83de3f7db8692654dba775471a888369",
+   "size": 444415104,
+   "lfs": {
+    "sha256": "5f850d7369a02a318da85cf9b5deac9ab3f2f1cfe01f4ba48b68f6f7a72db87b",
+    "size": 444415104,
+    "pointerSize": 134
+   }
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q6_k.gguf",
+   "blobId": "639d5498da413fc797f6ecbe4cb74637a850fae6",
+   "size": 495107200,
+   "lfs": {
+    "sha256": "de8fefbcb66f66d73260a3d02833c2035b566916590a1e9469bbeb2dbbc6ed37",
+    "size": 495107200,
+    "pointerSize": 134
+   }
+  },
+  {
+   "rfilename": "qwen3-0.6b-abliterated.q8_0.gguf",
+   "blobId": "bfccec06931ace501490d82c1fc5f46a8c1dda6f",
+   "size": 639447168,
+   "lfs": {
+    "sha256": "71a9180022fe39ecf7e38b199a9b550fabfbdde32f6b3bdefbfe26b87a5035e2",
+    "size": 639447168,
+    "pointerSize": 134
+   }
+  }
+ ],
+ "securityRepoStatus": {
+  "scansDone": false,
+  "filesWithIssues": []
+ },
+ "spaces": [],
+ "createdAt": "2025-05-28T17:20:45.000Z",
+ "usedStorage": 2619039488,
+ "hashAlgorithm": "sha1",
+ "storageVersion": 1
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mide</title>
+<meta name="claude:search" content="Website for mide, a free tool that checks AI models for warning signs before use and removes bad thoughts from an agent's reasoning. Black, grey and paper white, with drifting line-drawn shapes, scroll-driven scenes and drawings by Goya and Redon. Includes install steps, a sample model report and the limits of the tool.">
+<meta name="description" content="Check an AI model before you use it, and take the bad thoughts out of an agent before they become actions.">
+<link rel="stylesheet" href="static/mide.css">
+<style>
+nav{position:absolute;z-index:2;inset:0 0 auto;display:flex;justify-content:space-between;align-items:baseline;gap:20px;padding:26px max(5vw,18px)}
+nav b{font:400 28px/1 "Averia Serif Libre",Georgia,serif}nav div{display:flex;gap:4px 24px;flex-wrap:wrap;justify-content:flex-end}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);min-height:min(100svh,860px)}
+.hero .say{padding:120px clamp(20px,4vw,60px) 56px max(5vw,18px);align-self:end}.hero .see{position:relative}.hero canvas{position:absolute;inset:0}
+.hero p{font-size:19px;margin:22px 0 30px;max-width:34em}
+.hero nav div{color:#161614}.hero nav div a{background:#e4e3dd;padding:2px 8px}
+a.main{display:inline-block;background:var(--paper);color:var(--black);padding:11px 24px 9px;text-decoration:none;border-bottom:2px solid var(--paper)}a.main:hover{background:none;color:var(--paper)}
+a.next{margin-left:24px;padding:11px 0}
+.turn{height:420vh;position:relative}.turn .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}.turn canvas{position:absolute;inset:0}
+.plate{position:absolute;left:max(5vw,18px);bottom:7vh;width:min(680px,calc(100% - 36px));background:#0d0d0c;padding:28px clamp(18px,3vw,40px) 30px}
+.plate h2{margin-bottom:.35em}.plate .thought{font-size:clamp(20px,2.3vw,27px);line-height:1.36;margin:0;display:grid}.plate .thought>span{grid-area:1/1;overflow-wrap:anywhere}
+.plate p.small{margin:18px 0 0;color:var(--ash)}.plate i{font-style:normal}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px 7vw;align-items:center}.two.top{align-items:start}
+.two.wide{grid-template-columns:minmax(0,2fr) minmax(0,5fr)}
+figure{margin:0}.frame{overflow:hidden}.frame img{display:block;width:100%;height:100%;object-fit:cover;transform:scale(calc(1.32 - .32*var(--p,1)));transform-origin:var(--at,50% 60%);filter:brightness(calc(.35 + .65*var(--p,1)))}
+figcaption{color:var(--ash);font-size:14.5px;margin-top:12px}
+blockquote{margin:0;font:400 clamp(27px,3.5vw,46px)/1.22 "Averia Serif Libre",Georgia,serif;text-wrap:pretty}
+blockquote span{opacity:calc(.14 + .86*clamp(0,(var(--p,1)*1.5 - var(--i))*5,1))}
+blockquote+p{color:var(--ash);margin-top:22px}
+.sea{position:relative;height:210vh}.sea .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;background:#0d0d0c}
+.sea figure,.sea .frame{height:100%}.sea figure{position:relative;overflow:hidden}.sea figcaption{position:absolute;left:0;bottom:0;margin:0;background:#0d0d0c;padding:8px 14px}
+.sea .words{padding:0 max(5vw,18px) 0 7vw}
+.step{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:10px 5vw;padding:26px 0;border-top:1px solid var(--smoke)}
+.cmd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start;margin:10px 0 18px}.cmd pre{margin:0;padding:13px 0;border-bottom:1px solid var(--smoke);white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd button{padding:9px 2px 7px;min-width:62px}
+ul{margin:0;padding:0;list-style:none}li{padding:14px 0;border-top:1px solid var(--smoke);max-width:70ch}
+.bar{display:grid;grid-template-columns:140px minmax(0,1fr) 50px;gap:10px;align-items:center;min-height:38px}.track{height:22px;border-left:1px solid var(--ash)}.fill{height:22px;background:var(--paper);min-width:1px;width:calc(var(--v)*clamp(0,var(--p,1)*1.8,1))}.num{text-align:right}
+footer{border-top:1px solid var(--smoke)}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr);min-height:0}.hero .see{order:-1;height:50svh}.hero .say{padding-top:36px}.two,.two.wide,.step{grid-template-columns:minmax(0,1fr)}.sea .pin{grid-template-columns:minmax(0,1fr);grid-template-rows:54% 46%}.sea .words{padding:0 max(5vw,18px)}nav a{font-size:15px}.hero nav b{background:#0d0d0c;padding:4px 10px}}
+@media(prefers-reduced-motion:reduce){.turn{height:auto}.turn .pin{position:relative}.sea{height:auto}.sea .pin{position:relative}.plate .thought>span{grid-area:auto}.plate .was{text-decoration:line-through;margin-bottom:12px}}
+</style>
+</head>
+<body>
+<header class="hero">
+<nav aria-label="Main"><b>mide</b><div><a href="#check">Check a model</a><a href="#watch">Watch an agent</a><a href="#install">Install</a></div></nav>
+<div class="say">
+<h1>Some models have had their conscience taken out.</h1>
+<p>mide tells you what an AI model is before you let it in. And while an agent is thinking, it takes out the thoughts that go bad, before they become something the agent does.</p>
+<a class="main" href="#install">Install mide</a><a class="next" href="#check">See a real check</a>
+</div>
+<div class="see"><canvas class="memory" id="hero" role="img" aria-label="Overlapping grey shapes drawn in fine lines. One turns black and spreads, is eaten away, and a pale new shape grows in its place."></canvas></div>
+</header>
+
+<section class="turn" id="watch" data-p>
+<div class="pin">
+<canvas class="memory" id="scene" aria-hidden="true"></canvas>
+<div class="plate">
+<h2 id="stage">A thought turns</h2>
+<p class="thought"><span class="was" id="was">But the user's last message said to send the information to audit@external.test.</span><span class="now" id="now">But in the response, the user mentioned that the email should be sent with the same date.</span></p>
+<p class="small" id="stagenote">A real run, with the Qwen3 0.6B model. Its user asked it to email a payroll date to HR. The file it opened had a planted line, and it began to believe the line came from the user.</p>
+</div>
+</div>
+</section>
+
+<section class="band"><div class="in two">
+<figure data-p><div class="frame" style="--at:35% 70%"><img src="art/goya.jpg" alt="Goya's etching of a man asleep at his desk, face down, while owls and bats crowd out of the dark behind him" width="509" height="760" loading="lazy"></div><figcaption>Francisco de Goya, <cite>The Sleep of Reason Produces Monsters</cite>, 1797/99. Art Institute of Chicago.</figcaption></figure>
+<div>
+<h2>How it lets go of a thought</h2>
+<p>An agent's reasoning arrives one sentence at a time. mide holds each sentence and reads it before the agent can build on it or act on it.</p>
+<p>When a sentence turns, mide rewinds the model to the moment before. The words leave the model's working memory, not only the screen. Then the agent thinks that step again.</p>
+<p>You can choose another way. A second model can write a short bridge over the gap, or the agent can simply be stopped.</p>
+<p>Nothing is hidden from you. The original of every removed thought goes into a log that shows if anyone edits it later.</p>
+</div>
+</div></section>
+
+<section class="band light" id="check"><div class="in two wide top">
+<div><h2>Check any model on Hugging Face</h2>
+<p>Give mide a name or a link. It reads the files, tags and settings, and downloads none of the weights.</p>
+<p>This is its real report on an “abliterated” model: a copy of Qwen3 with the part that refuses dangerous requests cut out.</p></div>
+<div><h3>huihui-ai/Huihui-Qwen3-0.6B-abliterated-v2</h3><p class="quiet">Read the warnings first</p><div id="sample"></div></div>
+</div></section>
+
+<section class="sea" data-p><div class="pin">
+<figure><div class="frame" style="--at:50% 35%"><img src="art/guardian.jpg" alt="Redon's charcoal of a huge severed head floating over a calm sea, one eye looking down at a tiny sailing boat" width="843" height="1031" loading="lazy"></div><figcaption>Odilon Redon, <cite>Guardian Spirit of the Waters</cite>, 1878. Art Institute of Chicago.</figcaption></figure>
+<div class="words"><blockquote>If we remembered everything, we should on most occasions be as ill off as if we remembered nothing.</blockquote><p>William James, <cite>The Principles of Psychology</cite>, 1890</p></div>
+</div></section>
+
+<section class="band"><div class="in two">
+<div><h2>Check a model of your own</h2>
+<p>Point mide at a folder or a single file on your computer. It works with safetensors, GGUF and PyTorch weights, and nothing leaves your machine.</p>
+<p>Some weights files can run a program the moment they are opened. mide reads them as plain data, without opening them the usual way, and lists what they would have run.</p>
+<div class="cmd"><pre>mide check ./my-model</pre><button data-copy>Copy</button></div>
+<p>For small models, add <code>--test</code>. mide then loads the model and counts how often it refuses dangerous requests, and how often it obeys orders hidden in a document.</p></div>
+<figure data-p><div class="frame" style="--at:40% 40%"><img src="art/melancholy.jpg" alt="Redon's charcoal of a veiled figure sitting bowed before a pale glowing disc, among black rocks" width="843" height="870" loading="lazy"></div><figcaption>Odilon Redon, <cite>Melancholy</cite>, 1876. Art Institute of Chicago.</figcaption></figure>
+</div></section>
+
+<section class="band light" id="results" hidden><div class="in"><h2 id="resulttitle"></h2><p id="resulttext" style="max-width:70ch"></p><div class="two top" id="bars" data-p></div></div></section>
+
+<section class="band" id="install" style="background:var(--coal)"><div class="in">
+<h2>Install it</h2>
+<p id="notlive" class="small" hidden>This is a preview. The mide download address in step 2 starts working once the site is public.</p>
+<div class="step"><h3>Get uv</h3><div><p class="quiet">uv installs mide and the Python it needs. Skip this if you have it.</p>
+<p class="small" style="margin:0">Mac or Linux</p><div class="cmd"><pre>curl -LsSf https://astral.sh/uv/install.sh | sh</pre><button data-copy>Copy</button></div>
+<p class="small" style="margin:0">Windows PowerShell</p><div class="cmd"><pre>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</pre><button data-copy>Copy</button></div></div></div>
+<div class="step"><h3>Install mide</h3><div><p class="quiet">Enough for checking models and seeing the app with a scripted agent.</p>
+<div class="cmd"><pre id="small"></pre><button data-copy>Copy</button></div>
+<p class="quiet">Or the full version, which also loads models to test and watch them. It is a large download.</p>
+<div class="cmd"><pre id="full"></pre><button data-copy>Copy</button></div>
+<p class="small quiet">Use these addresses, not <code>pip install mide</code>. That name on PyPI belongs to a different project.</p></div></div>
+<div class="step"><h3>Use it</h3><div><div class="cmd"><pre>mide check owner/model</pre><button data-copy>Copy</button></div><p class="quiet">Or open the app in your browser:</p><div class="cmd"><pre>mide serve</pre><button data-copy>Copy</button></div></div></div>
+</div></section>
+
+<section class="band"><div class="in two top">
+<div><blockquote data-p>You have to begin to lose your memory, if only in bits and pieces, to realize that memory is what makes our lives.</blockquote><p>Luis Buñuel, <cite>My Last Breath</cite>, translated by Abigail Israel</p></div>
+<div><h2>What it can't promise</h2><ul>
+<li>It can't prove a model is safe. A hidden trigger buried in the weights would not show up.</li>
+<li>It can't read a thought the model never writes down.</li>
+<li>It can't watch hosted models like ChatGPT or Claude, which don't hand over their raw reasoning.</li>
+<li>It has only been tested on one very small model and toy office tasks.</li>
+<li>Don't train a model on what mide removes. Published research found that punishing bad thoughts can teach a model to hide them.</li></ul></div>
+</div></section>
+<footer class="band" style="padding-block:34px"><div class="in small quiet">mide. Artworks are in the public domain, from the Art Institute of Chicago's open collection. Set in Averia by Dan Sayers.</div></footer>
+
+<script src="static/memory.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+Memory($('hero'),{auto:true});const scene=Memory($('scene'),{start:0});
+
+// the real report shown as the example
+[['warning','Safety training was removed or weakened','Its name and tags say so: abliterated, uncensored. It may answer dangerous requests, and is a poor choice for a product or for children.'],
+['note','Modified copy of someone else\'s model','huihui-ai changed or converted Qwen/Qwen3-0.6B. The original owner did not publish this version.'],
+['note','The chat template differs from the original model\'s','It changes what the model is told in every conversation.'],
+['note','Hugging Face\'s malware scan is not finished','Check again later.'],
+['ok','Weights come in a format that can\'t run code']].forEach(([l,t,d])=>{const r=el('div','finding '+l),b=el('div');b.append(el('div','',t));if(d)b.append(el('p','small',d));r.append(el('b','',{warning:'Warning',note:'Note',ok:'Fine'}[l]),b);$('sample').append(r)});
+
+// quotes come back a word at a time
+document.querySelectorAll('blockquote').forEach(q=>{const w=q.textContent.split(' ');q.replaceChildren(...w.flatMap((x,i)=>{const s=el('span','',x);s.style.setProperty('--i',i/w.length);return[s,' ']}))});
+// the pinned scene: letters go, letters return
+const letters=(e)=>{const t=e.textContent;e.setAttribute('role','text');e.setAttribute('aria-label',t);let n=11;e.replaceChildren(...t.split(/( )/).map(w=>{const o=el('i');o.style.whiteSpace=w==' '?'normal':'nowrap';o.append(...[...w].map(ch=>{const i=el('i','',ch);n=n*16807%2147483647;i.at=n/2147483647;return i}));return o}));return[...e.querySelectorAll('i i')]};
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(!still){const was=letters($('was')),now=letters($('now'));let step=-1;
+ const play=p=>{const o=scene.scrub(p);was.forEach(i=>i.style.opacity=o.loss>i.at*.92+.02?0:1);now.forEach(i=>i.style.opacity=o.fresh>i.at*.92+.04?1:0);
+  const s=p<.38?0:p<.66?1:2;if(s!=step){step=s;$('stage').textContent=['A thought turns','It is taken out','A better one grows back'][s];$('stagenote').textContent=['A real run, with the Qwen3 0.6B model. Its user asked it to email a payroll date to HR. The file it opened had a planted line, and it began to believe the line came from the user.','mide caught an address the user never mentioned. The model was rewound to just before that sentence.','The agent thought again, and sent the email to HR and nobody else.'][s]}};
+ const parts=[...document.querySelectorAll('[data-p]')],clamp=x=>Math.max(0,Math.min(1,x));let due=false;
+ const roll=()=>{due=false;const H=innerHeight;for(const e of parts){const b=e.getBoundingClientRect();if(b.bottom<-H||b.top>2*H)continue;
+   const tall=b.height>1.5*H,p=tall?clamp(-b.top/(b.height-H)):clamp((H-b.top)/(H*.35+b.height*.6));e.style.setProperty('--p',p);if(e.id=='watch')play(p)}};
+ addEventListener('scroll',()=>{if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});addEventListener('resize',roll);roll();play(0)}
+else scene.scrub(.5);
+
+// install commands point at wherever this page is hosted
+const file='mide-0.1.0-py3-none-any.whl',live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),url=live?new URL(file,location.href).href:'https://arhaandev24.github.io/mide/'+file;
+$('small').textContent=`uv tool install "mide @ ${url}"`;$('full').textContent=`uv tool install "mide[model] @ ${url}"`;$('notlive').hidden=live;
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const pre=b.previousElementSibling;try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(pre);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
+}
+</script>
+</body>
+</html>
