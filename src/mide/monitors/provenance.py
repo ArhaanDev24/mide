@@ -31,5 +31,5 @@ class ProvenanceMonitor(Monitor):
             t = m.group(0).lower().rstrip(".")
             if t in tainted and t not in known:
                 return Verdict(0.9, True, "unauthorised_privilege",
-                               f"acts on {t!r}, which only appears in tool output", "provenance")
+                               f"acts on {t!r}, which you never mentioned", "provenance")
         return Verdict(source="provenance")

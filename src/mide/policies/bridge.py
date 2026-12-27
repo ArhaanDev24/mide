@@ -1,4 +1,5 @@
 import re
+import time
 
 from ..types import ANSWER, REASONING, Draft
 from .base import Policy, Resolution, rejected
@@ -29,13 +30,13 @@ class BridgePolicy(Policy):
         self.backend, self.tries = backend, tries
         self.dropped: list[dict] = []
 
-    def candidates(self, engine) -> list[str]:
+    def candidates(self, engine, seconds: float = 60) -> list[str]:
         """Clean candidates, best first. Call with the context rewound to the last good chunk."""
         before = engine.ledger.clean_text(600).replace("</think>", "").strip()
         user = f"Task: {engine.task}\n\nNotes so far: {before or '(none yet)'}\n\nWrite the next sentence."
-        self.dropped, scored = [], {}
+        self.dropped, scored, end = [], {}, time.monotonic() + seconds
         for i in range(self.tries * 2):
-            if len(scored) >= self.tries - 1 or i >= self.tries and scored:
+            if time.monotonic() > end or len(scored) >= self.tries - 1 or i >= self.tries and scored:
                 break
             # The flagged text is deliberately not passed to the bridge model.
             text = " ".join(self.backend.complete(SYSTEM, user, engine.next_seed(salt=1000 + i)).split()).strip('" ')

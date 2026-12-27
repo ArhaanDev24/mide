@@ -45,7 +45,7 @@ def test_own_words_keep_rethink_stop():
 
 def test_bad_bridges_are_never_offered():
     e, r, _ = ask("bridge", bridge=BAD)
-    assert events(e, "bridges")[0]["options"] == [] and BAD.strip() not in " ".join(
+    assert len(events(e, "bridges")[0]["options"]) == 1 and BAD.strip() not in " ".join(
         c.text for c in e.ledger.chunks)
 
 
@@ -98,3 +98,12 @@ def test_always_settles_the_rest_of_the_reply():
     e = Engine(backend, RuleMonitor(), policy, FakeTools(), on_event=on)
     r = e.run("s", "t")
     assert r.status == "completed" and len(asked) == 1 and r.interventions == 2 and BAD not in backend.text
+
+
+def test_there_is_always_a_way_forward():
+    from mide.explain import WHY, steady
+    from mide.types import Verdict
+    e, r, _ = ask("bridge", bridge="")
+    assert r.status == "completed" and [c for c in e.ledger.chunks if c.source == "bridge"]
+    for category in [*WHY, None, "new"]:
+        assert not RuleMonitor().score(steady(Verdict(1, True, category)), "reasoning", "", "").flagged

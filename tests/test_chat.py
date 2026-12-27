@@ -36,7 +36,7 @@ def test_browser_flow(tmp_path, monkeypatch):
             time.sleep(0.01)
         assert c.post("/api/chat/send", json={"text": "Summarise", "documents": [d]}).status_code == 200
         q = until(log, "bridges", i)
-        assert len(q["options"]) == 2
+        assert len(q["options"]) == 3
         assert c.post("/api/chat/send", json={"text": "again"}).status_code == 409
         c.post("/api/chat/decide", json={"action": action, "text": text})
         r = until(log, "reply", i)

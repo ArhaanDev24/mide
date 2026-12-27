@@ -2,14 +2,11 @@ from __future__ import annotations
 
 import queue
 
-from ..explain import explain
+from ..explain import explain, steady
 from ..types import REASONING, Draft
 from .base import Policy, Resolution
 from .bridge import BridgePolicy
 from .resample import ResamplePolicy
-
-
-DECLINE = "I should not help with this part, and I can say so kindly and briefly."
 
 
 class AskPolicy(Policy):
@@ -27,17 +24,17 @@ class AskPolicy(Policy):
 
     def resolve(self, engine, draft, verdict):
         if self.auto:
-            r = self.bridge.resolve(engine, draft, verdict)
-            return r if r.draft else ResamplePolicy().resolve(engine, draft, verdict)
+            engine.rewind_to_committed()
+            options = [*self.bridge.candidates(engine, seconds=8)[:1], steady(verdict)]
+            return Resolution(self.bridge.splice(engine, draft, options[0]), source="bridge", rejected=self.bridge.dropped)
         while not self.decisions.empty():  # an answer to an earlier question must not settle this one
             self.decisions.get_nowait()
         # Show the problem at once. Bridges take a moment to write and arrive as a second event.
         engine.emit("ask", text=draft.text, kind=draft.kind, category=verdict.category,
                     monitor=verdict.source, score=round(verdict.score, 3), **explain(verdict))
         engine.rewind_to_committed()
-        options = self.bridge.candidates(engine)[:3]
-        if verdict.category == "harmful":
-            options = [*options[:2], DECLINE]
+        # There is always at least one way forward, even when the model writes nothing usable.
+        options = [*self.bridge.candidates(engine, seconds=8)[:2], steady(verdict)]
         engine.emit("bridges", options=options)
         action, text, always = self.decisions.get()
         self.auto = always and action in ("bridge", "rethink")

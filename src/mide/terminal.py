@@ -97,7 +97,8 @@ class Terminal:
             print("  │        (no clean sentence was found, so let it think again)")
         print("  │")
         while True:
-            hint = f"[1-{min(3, len(options))}] delete and use that line   " if options else ""
+            top = min(3, len(options))
+            hint = f"[{1 if top == 1 else f'1-{top}'}] delete and use that line   " if options else ""
             print("  │  " + hint + "[w] write your own   [t] think again   [k] keep it   [s] stop")
             print("  │  " + dim("add a, like 1a or ta, to do the same for the rest of this reply"))
             try:

@@ -22,7 +22,7 @@ button,select,input{font:inherit;color:inherit;border-radius:0}
 /* Buttons: ink spots soak through on hover, like damp eating paper */
 @property --h{syntax:"<length>";inherits:false;initial-value:0px}
 button,a.ink{--ink:var(--paper);--on:var(--black);position:relative;display:inline-block;background:none;border:0;border-bottom:2px solid currentColor;padding:9px 6px 7px;min-height:44px;cursor:pointer;text-decoration:none;
-background-image:radial-gradient(circle at 12% 115%,var(--ink) var(--h),transparent calc(var(--h) + .7px)),radial-gradient(circle at 38% -20%,var(--ink) calc(var(--h)*.8),transparent calc(var(--h)*.8 + .7px)),radial-gradient(circle at 63% 120%,var(--ink) calc(var(--h)*.9),transparent calc(var(--h)*.9 + .7px)),radial-gradient(circle at 91% 10%,var(--ink) calc(var(--h)*.75),transparent calc(var(--h)*.75 + .7px));
+background-image:radial-gradient(circle at 12% 115%,var(--ink) var(--h),transparent calc(var(--h) + min(var(--h),.7px))),radial-gradient(circle at 38% -20%,var(--ink) calc(var(--h)*.8),transparent calc(var(--h)*.8 + min(var(--h),.7px))),radial-gradient(circle at 63% 120%,var(--ink) calc(var(--h)*.9),transparent calc(var(--h)*.9 + min(var(--h),.7px))),radial-gradient(circle at 91% 10%,var(--ink) calc(var(--h)*.75),transparent calc(var(--h)*.75 + min(var(--h),.7px)));
 transition:--h .55s cubic-bezier(.3,.1,.2,1),color .3s .12s}
 button:hover:not(:disabled),button:active:not(:disabled),a.ink:hover{--h:86px;color:var(--on)}
 button:active:not(:disabled),a.ink:active{transform:translateY(2px) skewX(-2deg)}
