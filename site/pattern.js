@@ -1,0 +1,32 @@
+// The mide pattern: overlapping shapes filled with fine contour lines, drifting slowly in the dark.
+function Pattern(canvas) {
+  const c = canvas.getContext('2d'), TAU = Math.PI * 2, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // x, y, radius (shares of the screen), grey, line spacing, line angle, seed, depth
+  const shapes = [
+    [.08, .10, .36, 20, 9, .1, 1, .6], [.93, .14, .38, 34, 10, .5, 2, 1], [.50, .00, .26, 13, 8, 1.2, 3, .4], [.02, .62, .32, 44, 9, .2, 4, 1.2], [.80, .56, .31, 17, 11, 2.1, 5, .7],
+    [.30, .98, .36, 27, 9, .9, 6, .9], [1.0, .95, .32, 12, 10, .3, 7, .5], [.62, .88, .23, 52, 8, 1.7, 8, 1.4], [.28, .38, .22, 40, 7, 2.6, 9, 1.3]];
+  let w = 0, h = 0, grain, last = 0, time = 4, x0 = 0, y0 = 0, tx = 0, ty = 0; const eye = { x: 0, y: 0 };
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  addEventListener('pointermove', e => { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; }, { passive: true });
+  function blob(x, y, r, s) {
+    const p = new Path2D(), n = 40, q = [];
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, k = 1 + .22 * Math.sin(2 * a + s + time * .10) + .15 * Math.sin(3 * a - s * 1.7 + time * .08) + .05 * Math.sin(5 * a + s * 3); q.push([x + Math.cos(a) * r * k, y + Math.sin(a) * r * k]); }
+    for (let i = 0; i <= n; i++) { const a = q[i % n], b = q[(i + 1) % n], m = (a[0] + b[0]) / 2, o = (a[1] + b[1]) / 2; i ? p.quadraticCurveTo(a[0], a[1], m, o) : p.moveTo(m, o); } return p;
+  }
+  function lines(x, y, r, gap, angle, s, tone) {
+    c.save(); c.translate(x, y); c.rotate(angle); c.strokeStyle = tone; c.lineWidth = 1; c.beginPath(); const R = r * 1.45;
+    for (let v = -R; v < R; v += gap) for (let u = -R; u <= R; u += 20) { const o = v + Math.sin(u * .013 + v * .011 + s + time * .12) * 18 + Math.sin(u * .033 - v * .02 + s * 2) * 5; u === -R ? c.moveTo(u, o) : c.lineTo(u, o); }
+    c.stroke(); c.restore();
+  }
+  function draw() {
+    if (!w) return; const m = Math.max(Math.min(w, h) * 1.05, Math.sqrt(w * h) * .82); c.fillStyle = '#08080a'; c.fillRect(0, 0, w, h);
+    lines(w / 2, h / 2, Math.max(w, h) * .62, 13, .35, 0, 'rgba(210,214,230,.07)');
+    for (const [x, y, r, g, gap, a, s, far] of shapes) { const px = x * w + Math.sin(time * .09 + s) * 22 - eye.x * 46 * far, py = y * h + Math.cos(time * .07 + s * 2) * 22 - eye.y * 38 * far, p = blob(px, py, r * m, s);
+      c.save(); c.clip(p); c.fillStyle = `rgba(${g},${g},${g + 3},.86)`; c.fill(p); lines(px, py, r * m, gap, a, s, `rgba(214,218,232,${.10 + g / 420})`); c.restore(); }
+    c.fillStyle = grain; c.fillRect(0, 0, w, h);
+  }
+  function frame(t) { requestAnimationFrame(frame); if (t - last < 66 || +canvas.style.opacity < .02) return; const dt = Math.min(.12, (t - last) / 1000); last = t; time += dt; eye.x += (tx - eye.x) * dt * 1.6; eye.y += (ty - eye.y) * dt * 1.6; draw(); }
+  const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5); w = innerWidth; h = canvas.clientHeight; if (canvas.width == Math.round(w * d) && Math.abs(canvas.height - h * d) < 2) return; canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); c.setTransform(d, 0, 0, d, 0, 0);
+    if (!grain) { const g = document.createElement('canvas'); g.width = g.height = 200; const x = g.getContext('2d'), o = x.createImageData(200, 200); for (let i = 0; i < o.data.length; i += 4) { o.data[i] = o.data[i + 1] = o.data[i + 2] = rnd() > .5 ? 255 : 0; o.data[i + 3] = rnd() * 16; } x.putImageData(o, 0, 0); grain = c.createPattern(g, 'repeat'); } draw(); };
+  const box = new ResizeObserver(size); box.observe(canvas); size(); if (!still) requestAnimationFrame(frame);
+}

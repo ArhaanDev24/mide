@@ -28,7 +28,7 @@ void main(){
       if(den>.003){float lit=.35+.75*wall*max(side,0.)+.35*smoothstep(-.4,.8,q.z);vec3 k=mix(vec3(.012,.030,.19),vec3(.070,.185,.66),den)*lit*1.35+vec3(.14,.27,.62)*pow(wall,6.)*max(side,0.)*.22+vec3(.06,.13,.34)*den*(near2*.9+ring2*1.3);float da=1.-exp(-den*st*6.5);c+=k*da*(1.-a);a+=da*(1.-a);if(a>.97)break;}}
     vec3 nn=vec3(u,zf)/R;float fr=pow(1.-zf/R,3.2);
     vec3 g=vec3(.36,.45,.70)*fr*.24+vec3(1.)*pow(max(dot(nn,normalize(vec3(-.48+lamp.x,.60-lamp.y,.64))),0.),70.)*.13+vec3(.7,.8,1.)*pow(max(dot(nn,normalize(vec3(-.40+lamp.x,.52-lamp.y,.75))),0.),7.)*.035+vec3(.2,.45,1.)*pow(max(dot(nn,normalize(vec3(.66,-.62,.40))),0.),22.)*.07;
-    float body=max(a,.72),edge=smoothstep(R,R-px*1.5,sqrt(d2));o=mix(o,vec4(o.rgb*(1.-body)+c+g,min(1.,body+(1.-body)*o.a+fr*.3)),edge);
+    float body=max(a,.90),edge=smoothstep(R,R-px*1.5,sqrt(d2));o=mix(o,vec4(o.rgb*(1.-body)+c+g,min(1.,body+(1.-body)*o.a+fr*.3)),edge);
   }
   if(z>=0.)o=mix(o,vec4(metal,1.),hit);
   gl_FragColor=o*shown;
