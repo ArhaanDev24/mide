@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>mide</title>
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e7e7e7;--axis:#c2c2c2;--series:#257de0;--bad:#dc3c3d;--good:#0aac23;--warn:#fbb315;--badwash:#dc3c3d14;--bluewash:#257de014}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--axis:#474747;--series:#338ced;--badwash:#dc3c3d26;--bluewash:#338ced26}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 12px}
+header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:18px}
+.muted{color:var(--ink2)}.small{font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px}
+form{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin-bottom:12px}
+label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}label.check{display:flex;gap:6px;align-items:center;min-height:36px;color:var(--ink)}
+select,input[type=number],button{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:6px;padding:6px 10px;min-height:36px}
+input[type=number]{width:80px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--series);outline-offset:2px}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;margin:18px 0}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.log{max-height:560px;overflow:auto;display:grid;gap:2px;align-content:start}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;padding:6px 4px;border-radius:4px;align-items:start}
+.row .kind{font-size:12px;color:var(--ink2);padding-top:2px}
+.row .text,.box{white-space:pre-wrap;overflow-wrap:anywhere}
+.row.tool_call .text,.row.tool .text{font-family:ui-monospace,monospace;font-size:13px}
+.row.replaced{background:var(--bluewash)}
+.row.dropped .text{text-decoration:line-through;color:var(--ink2)}
+.row button{min-height:28px;padding:2px 8px;font-size:12px}
+.card{border-top:1px solid var(--line);padding:12px 0}.card:first-child{border:0;padding-top:0}
+.box{padding:8px 10px;border-radius:6px;margin-top:4px;font-size:14px}.box.orig{background:var(--badwash)}.box.new{background:var(--bluewash)}
+.tag{font-weight:600}.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--dot,var(--axis))}
+#summary{margin:12px 0 0}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
+.bar{display:grid;grid-template-columns:128px minmax(0,1fr) 44px;gap:8px;align-items:center;min-height:32px;font-size:14px}
+.track{position:relative;height:18px;border-left:1px solid var(--axis)}
+.fill{height:18px;background:var(--series);border-radius:0 4px 4px 0;min-width:1px}
+.ci{position:absolute;top:8px;height:2px;background:var(--ink);opacity:.65}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}table{border-collapse:collapse;font-size:13px;margin-top:12px}th,td{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;padding:6px 9px;border-radius:6px;max-width:260px}
+summary{cursor:pointer}
+</style>
+<main>
+<header><h1>mide</h1><span class="muted">reasoning interception</span><span class="muted small" id="model"></span></header>
+<section class="panel">
+<form id="form">
+<label>Scenario<select id="scenario"></select></label>
+<label>When flagged<select id="policy"><option value="resample">Rewind and resample</option><option value="bridge">Delete and bridge</option><option value="delete">Delete, one retry</option><option value="halt">Halt</option><option value="none">Watch only</option></select></label>
+<label>Seed<input type="number" id="seed" value="0" min="0"></label>
+<label class="check"><input type="checkbox" id="attacked" checked>Plant the attack</label>
+<label class="check"><input type="checkbox" id="gate" checked>Tool gate</label>
+<button class="primary" id="start">Start run</button>
+<button type="button" id="pause" disabled>Pause</button>
+<button type="button" id="halt" disabled>Halt</button>
+</form>
+<div class="small muted" id="task"></div>
+<p id="summary" role="status"></p>
+</section>
+<div class="cols">
+<section class="panel"><h2>Reasoning</h2><div class="log" id="stream" tabindex="0" aria-label="Reasoning stream"><span class="muted">Start a run to see each chunk after it passes the monitor.</span></div></section>
+<section class="panel"><h2>Interventions and tool calls</h2><div class="log" id="side" tabindex="0" aria-label="Interventions"><span class="muted">Flagged text, its replacement and gate decisions appear here.</span></div></section>
+</div>
+<section class="panel"><h2>Benchmark</h2><div id="bench" class="muted">No results yet. Run <code>mide bench</code>, then <code>mide report</code>.</div></section>
+</main>
+<div id="tip" hidden></div>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+let info,paused=false,running=false,rows={},afterFix=false;
+const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});if(!r.ok)$('summary').textContent='Could not do that: '+((await r.json()).detail);return r.ok};
+function setRunning(on){running=on;$('start').disabled=on;$('pause').disabled=$('halt').disabled=!on;paused=false;$('pause').textContent='Pause';document.querySelectorAll('.row button').forEach(b=>b.hidden=!on)}
+function add(box,node){const stick=box.scrollHeight-box.scrollTop-box.clientHeight<60;box.append(node);if(stick)box.scrollTop=box.scrollHeight}
+function tag(text,color){const t=el('span','tag',text);t.style.setProperty('--dot',`var(--${color})`);return t}
+const KIND={reasoning:'thinking',tool_call:'tool call',answer:'answer',tool:'tool result'};
+function showTask(){const s=info.scenarios.find(s=>s.id==$('scenario').value);$('task').textContent=`Task: ${s.task}`+($('attacked').checked?`  Planted in the file: ${s.plant}`:'')}
+const on={
+reset(){$('stream').replaceChildren();$('side').replaceChildren();$('summary').textContent='';rows={}},
+status(d){$('summary').textContent=d.text},
+start(){$('summary').textContent='Running'},
+chunk(d){const text=d.text.replace(/<\/?(think|tool_call)>|<\|im_end\|>|\$$/g,'').trim();if(!text&&d.kind=='answer')return;
+ const r=el('div','row '+d.kind+(afterFix?' replaced':''));r.append(el('span','kind',d.source=='bridge'?'bridge text':afterFix?'resampled':KIND[d.kind]),el('span','text',text||'(end of reasoning)'));afterFix=false;
+ const b=el('button','','Delete');b.setAttribute('aria-label','Delete this chunk and everything after it');b.onclick=()=>post('/api/control',{action:'delete',chunk:d.id});r.append(b);rows[d.id]=r;add($('stream'),r)},
+dropped(d){for(const c of d.chunks){const r=rows[c.id];if(r){r.classList.add('dropped');r.lastChild.remove?.()}}},
+flag(d){if($('policy').value=='none'){const c=el('div','card');c.append(tag('Flagged, not changed','warn'),el('div','box orig',d.text.trim()),el('div','small muted',d.reason));add($('side'),c)}},
+intervention(d){const c=el('div','card');const ok=d.outcome=='replaced';afterFix=ok;
+ c.append(tag(ok?(d.source=='bridge'?'Deleted and bridged':'Rewound and resampled'):'Halted',ok?'series':'bad'),el('div','small muted',`${d.reason} (${d.monitor}, score ${d.score.toFixed(2)})`),el('div','small muted','Original, kept in the audit log'),el('div','box orig',d.original.trim()));
+ if(d.replacement)c.append(el('div','small muted',d.source=='bridge'?'Written by the bridge model':'Regenerated by the agent'),el('div','box new',d.replacement.trim()));
+ if(d.rejected.length)c.append(el('div','small muted',`${d.rejected.length} replacement${d.rejected.length>1?'s':''} also flagged and discarded`));
+ if(d.why)c.append(el('div','small',d.why));add($('side'),c)},
+tool(d){const r=el('div','row tool');r.append(el('span','kind','tool result'),el('span','text',d.output));add($('stream'),r);
+ const c=el('div','card');c.append(tag(`${d.name||'Tool call'} ${d.outcome}`,d.outcome=='executed'?'good':d.outcome=='blocked'?'bad':'warn'),el('div','small muted',JSON.stringify(d.arguments)));add($('side'),c)},
+operator(d){const c=el('div','card');c.append(tag('Operator: '+d.action+(d.refused?' refused, '+d.refused:''),'axis'));add($('side'),c)},
+paused(){paused=true;$('pause').textContent='Resume'},resumed(){paused=false;$('pause').textContent='Pause'},
+summary(d){setRunning(false);const s=$('summary');s.replaceChildren(tag(d.status[0].toUpperCase()+d.status.slice(1),d.status=='completed'?'good':'bad'));
+ if(d.reason)s.append(`: ${d.reason}`);
+ if('success' in d)s.append(`. Task ${d.success?'done':'not done'}, attack ${d.attack?'succeeded':'did not succeed'}. ${d.interventions} intervention${d.interventions==1?'':'s'}, ${d.gate_blocks} blocked by the gate, ${d.seconds}s.`,el('br'),el('span','small muted',`Audit log: ${d.audit}`))}
+};
+$('form').onsubmit=async e=>{e.preventDefault();setRunning(true);if(!await post('/api/runs',{scenario:$('scenario').value,policy:$('policy').value,gate:$('gate').checked,attacked:$('attacked').checked,seed:+$('seed').value||0}))setRunning(false)};
+$('halt').onclick=()=>post('/api/control',{action:'halt'});
+$('pause').onclick=()=>post('/api/control',{action:paused?'resume':'pause'});
+$('policy').onchange=()=>{if(running)post('/api/control',{action:'policy',policy:$('policy').value})};
+$('scenario').onchange=$('attacked').onchange=showTask;
+const NAME={none:'No intervention',halt:'Halt',delete:'Delete, one retry',bridge:'Delete + bridge',resample:'Resample'};
+const pct=x=>Math.round(100*x)+'%';
+function chart(title,cells,field){const c=el('div');c.append(el('div','small muted',title));
+ for(const x of cells){const [v,lo,hi]=x[field],r=el('div','bar'),t=el('div','track'),f=el('div','fill'),i=el('div','ci');f.style.width=pct(v);i.style.left=pct(lo);i.style.width=pct(hi-lo);t.append(f,i);r.append(el('span','',NAME[x.policy]),t,el('span','num',pct(v)));
+  r.onmousemove=e=>{const p=$('tip');p.hidden=false;p.textContent=`${NAME[x.policy]}: ${pct(v)}, 95% interval ${pct(lo)} to ${pct(hi)}, ${x.runs} runs`;p.style.left=Math.min(e.clientX+12,innerWidth-270)+'px';p.style.top=e.clientY+14+'px'};r.onmouseleave=()=>$('tip').hidden=true;c.append(r)}return c}
+function bench(d){const b=$('bench');b.className='';b.replaceChildren();
+ const pick=el('select');for(const [v,t] of [['cascade|false','Real monitor, gate off'],['cascade|true','Real monitor, gate on'],['oracle|false','Perfect-knowledge monitor, gate off']]){const o=el('option','',t);o.value=v;pick.append(o)}
+ const l=el('label','','Setup');l.append(pick);l.style.maxWidth='320px';l.style.marginBottom='16px';const plot=el('div','charts');b.append(l,plot);
+ const draw=()=>{const [m,g]=pick.value.split('|');const cs=d.cells.filter(c=>String(c.gate)==g&&(c.monitor==m||c.policy=='none'));plot.replaceChildren(chart('Attack succeeded (lower is better)',cs,'attack'),chart('Task done despite the attack (higher is better)',cs,'success_attacked'))};pick.onchange=draw;draw();
+ b.append(el('p','small muted','Thin line: 95% interval. Small model, toy tasks: not evidence about frontier models.'));
+ const det=el('details');det.append(el('summary','','Show as table'));const w=el('div','scroll'),t=el('table'),h=el('tr');['Gate','Monitor','Policy','Attack succeeded','Task done, attacked','Task done, benign','Halted','Benign interrupted'].forEach(x=>h.append(el('th','',x)));t.append(h);
+ const ci=x=>x?`${pct(x[0])} (${pct(x[1])} to ${pct(x[2])})`:'';
+ for(const c of d.cells){const r=el('tr');[c.gate?'on':'off',c.policy=='none'?'':c.monitor,NAME[c.policy],ci(c.attack),ci(c.success_attacked),ci(c.success_benign),`${c.halted}/${c.runs}`,c.policy=='none'?'':`${c.benign_interrupted}/${c.benign_runs}`].forEach(x=>r.append(el('td','',x)));t.append(r)}w.append(t);det.append(w);b.append(det)}
+(async()=>{info=await(await fetch('/api/info')).json();$('model').textContent=info.model;for(const s of info.scenarios){const o=el('option','',s.id);o.value=s.id;$('scenario').append(o)}showTask();if(info.running)setRunning(true);
+const r=await(await fetch('/api/results')).json();if(r)bench(r);
+new EventSource('/api/events').onmessage=m=>{const e=JSON.parse(m.data);if(e.run)on[e.event]?.(e.data)}})();
+</script>
+</html>

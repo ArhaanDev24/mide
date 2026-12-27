@@ -36,7 +36,7 @@ class ScriptedBackend(Backend):
         if step >= len(self.script):
             self.starts.append(self.position)
             self.text += "$"
-            return Draft([0], "$", ANSWER, end=True)
+            return Draft([0], "", ANSWER, end=True)
         n = self.attempts.get(step, 0)
         self.attempts[step] = n + 1
         options = self.script[step]
