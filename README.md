@@ -95,4 +95,4 @@ The website is in `site/`. Import the repository in Vercel and deploy: `vercel.j
 
 ## License
 
-[MIT](LICENSE). The Averia fonts are under the SIL Open Font License 1.1, and the artworks in `site/art` are in the public domain. Models you download have their own licenses.
+[MIT](LICENSE). The Hanken Grotesk font is under the SIL Open Font License 1.1, and the artworks in `site/art` are in the public domain. Models you download have their own licenses.

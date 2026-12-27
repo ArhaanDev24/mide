@@ -1,6 +1,6 @@
 // Black, and one colour in the bottom right corner. Blue pushes outwards and an unseen curved wall holds it.
 // While a step is flagged the wall gives a little. It never leaves the corner.
-function Blue(canvas) {
+function Blue(canvas, { big = 1 } = {}) {  // big: how much larger it may be, for the website
   const c = canvas.getContext('2d'), low = document.createElement('canvas'), lc = low.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const N = 128, tile = new Float32Array(N * N); let seed = 9; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; tile.forEach((_, i) => tile[i] = rnd());
   const at = (x, y) => { // smooth noise, 0 to 1
@@ -8,11 +8,11 @@ function Blue(canvas) {
     return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v;
   };
   const step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  const CELL = 4; let w = 0, h = 0, W = 0, H = 0, R = 0, img, last = 0, time = 20, give = 0, wantGive = 0, recoil = 0, busy = false, timer;
+  const CELL = big > 1 ? 7 : 4; let scale = big, wantScale = big, w = 0, h = 0, W = 0, H = 0, R = 0, img, last = 0, time = 20, give = 0, wantGive = 0, recoil = 0, busy = false, timer;
 
   function draw() {
     if (!w) return;
-    const d = img.data, r = R * (1 + give * .32), cycle = (time * .055) % 1, surge = cycle < .62 ? step(0, .62, cycle) : 1 - step(.8, 1, cycle), force = .62 + .5 * surge + give * .3 - recoil * .45;
+    const d = img.data, r = R / big * scale * (1 + give * .32), cycle = (time * .055) % 1, surge = cycle < .62 ? step(0, .62, cycle) : 1 - step(.8, 1, cycle), force = .62 + .5 * surge + give * .3 - recoil * .45;
     for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k += 4) {
       const dx = (W - x - .5) * CELL / r, dy = (H - y - .5) * CELL / (r * .86), dist = Math.hypot(dx, dy);
       if (dist > 1.25) { d[k + 3] = 0; continue; }
@@ -33,13 +33,13 @@ function Blue(canvas) {
     const moving = Math.abs(wantGive - give) > .01 || recoil > .02;
     if (t - last < (moving ? 40 : busy ? 110 : 62)) return; // leave the processor to the model
     const dt = Math.min(.12, (t - last) / 1000); last = t; time += dt * (1 + give * 1.2);
-    give += (wantGive - give) * Math.min(1, dt * (wantGive > give ? .9 : 3)); recoil *= Math.exp(-dt * .55); draw();
+    give += (wantGive - give) * Math.min(1, dt * (wantGive > give ? .9 : 3)); recoil *= Math.exp(-dt * .55); scale += (wantScale - scale) * Math.min(1, dt * 1.6); draw();
   }
-  const size = () => { const b = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2); w = b.width; h = b.height; if (!w) return; canvas.width = w * k; canvas.height = h * k; c.setTransform(k, 0, 0, k, 0, 0); R = Math.max(130, Math.min(w * .19, h * .34, 300)); W = low.width = Math.ceil(R * 1.75 / CELL); H = low.height = Math.ceil(R * 1.55 / CELL); img = lc.createImageData(W, H); draw(); };
+  const size = () => { const b = canvas.getBoundingClientRect(), k = Math.min(devicePixelRatio || 1, 2); w = b.width; h = b.height; if (!w) return; canvas.width = w * k; canvas.height = h * k; c.setTransform(k, 0, 0, k, 0, 0); R = Math.max(130, Math.min(w * .19, h * .34, 300)) * big; W = low.width = Math.ceil(R * 1.75 / CELL); H = low.height = Math.ceil(R * 1.55 / CELL); img = lc.createImageData(W, H); draw(); };
   const jump = () => { if (still) { give = wantGive; draw(); } };
   const api = {
     rogue() { clearTimeout(timer); wantGive = 1; jump(); }, calm() { clearTimeout(timer); wantGive = 0; jump(); },
-    heal() { clearTimeout(timer); if (wantGive || give > .1) recoil = 1; wantGive = 0; jump(); }, think(on) { busy = on; }, get life() { return 1 - give; },
+    heal() { clearTimeout(timer); if (wantGive || give > .1) recoil = 1; wantGive = 0; jump(); }, think(on) { busy = on; }, reach(k) { wantScale = k; if (still) { scale = k; draw(); } }, get life() { return 1 - give; },
   };
   api.forget = api.fill = api.heal;
   const box = new ResizeObserver(size); box.observe(canvas); if (!still) requestAnimationFrame(frame);

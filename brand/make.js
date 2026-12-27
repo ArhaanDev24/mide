@@ -1,12 +1,12 @@
 // Draws the mide logo: blue smoke kept inside a ring. Run: node brand/make.js (needs Playwright)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const root = path.join(__dirname, '..'), stat = root + '/src/mide/web/static/', font = fs.readFileSync(stat + 'AveriaSerifLibre400.woff2').toString('base64');
+const root = path.join(__dirname, '..'), stat = root + '/src/mide/web/static/', font = fs.readFileSync(stat + 'HankenGrotesk.woff2').toString('base64');
 const paint = ({ S, ring, thick, disc, text, pad }) => {
   const N = 128, tile = new Float32Array(N * N); let seed = 9; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; tile.forEach((_, i) => tile[i] = rnd());
   const at = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), p = (m, n) => tile[(n & 127) * N + (m & 127)]; return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v; };
   const fbm = (x, y) => at(x, y) * .55 + at(x * 2.1 + 9, y * 2.1 + 4) * .28 + at(x * 4.3 + 3, y * 4.3 + 17) * .17, step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   const c = document.createElement('canvas'), g = c.getContext('2d'), P = S * pad, R = S / 2 - P, r0 = R * (1 - thick); let w = S;
-  if (text) { g.font = `400 ${S * .74}px A`; w = S * 1.12 + g.measureText('mide').width; } c.width = Math.ceil(w); c.height = S;
+  if (text) { g.font = `600 ${S * .66}px A`; w = S * 1.12 + g.measureText('mide').width; } c.width = Math.ceil(w); c.height = S;
   const im = g.createImageData(S, S), d = im.data;
   for (let y = 0, k = 0; y < S; y++) for (let x = 0; x < S; x++, k += 4) {
     const dx = (x + .5 - S / 2) / R, dy = (y + .5 - S / 2) / R, r = Math.hypot(dx, dy), px = 1 / R, inner = r0 / R, seat = inner - .045;
@@ -17,11 +17,11 @@ const paint = ({ S, ring, thick, disc, text, pad }) => {
     const A = a + back * (1 - a), base = smoke.map((v, i) => A ? (v * a + 8 * back * (1 - a)) / A : 0), T = onRing + A * (1 - onRing);
     for (let i = 0; i < 3; i++) d[k + i] = T ? (ring[i] * onRing + base[i] * A * (1 - onRing)) / T : 0; d[k + 3] = 255 * T;
   }
-  g.putImageData(im, 0, 0); if (text) { g.font = `400 ${S * .74}px A`; g.fillStyle = `rgb(${ring})`; g.textBaseline = 'alphabetic'; g.fillText('mide', S * 1.1, S * .73); }
+  g.putImageData(im, 0, 0); if (text) { g.font = `600 ${S * .66}px A`; g.fillStyle = `rgb(${ring})`; g.letterSpacing = `${-S * .02}px`; g.textBaseline = 'alphabetic'; g.fillText('mide', S * 1.1, S * .715); }
   return c.toDataURL();
 };
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage(); await p.setContent(`<style>@font-face{font-family:A;src:url(data:font/woff2;base64,${font})}</style><p style="font-family:A">m`); await p.evaluate(() => document.fonts.load('400 40px A'));
+  const b = await chromium.launch(), p = await b.newPage(); await p.setContent(`<style>@font-face{font-family:A;font-weight:300 700;src:url(data:font/woff2;base64,${font})}</style><p style="font-family:A">m`); await p.evaluate(() => document.fonts.load('600 40px A'));
   const BONE = [228, 227, 221], INK = [11, 11, 13], out = async (f, o) => fs.writeFileSync(f, Buffer.from((await p.evaluate(paint, { pad: .02, thick: .045, ...o })).split(',')[1], 'base64'));
   await out(__dirname + '/mide-mark.png', { S: 1024, ring: BONE, disc: true }); await out(__dirname + '/mide-mark-on-white.png', { S: 1024, ring: INK, disc: true });
   await out(__dirname + '/mide-logo.png', { S: 512, ring: BONE, disc: true, text: true }); await out(__dirname + '/mide-logo-on-white.png', { S: 512, ring: INK, disc: true, text: true });

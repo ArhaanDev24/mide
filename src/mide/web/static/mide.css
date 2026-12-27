@@ -1,13 +1,10 @@
-/* Averia Libre by Dan Sayers, SIL Open Font License 1.1 */
-@font-face{font-family:"Averia Serif Libre";src:url(AveriaSerifLibre400.woff2);font-weight:400;font-display:swap}
-@font-face{font-family:"Averia Serif Libre";src:url(AveriaSerifLibre700.woff2);font-weight:700;font-display:swap}
-@font-face{font-family:"Averia Sans Libre";src:url(AveriaSansLibre400.woff2);font-weight:400;font-display:swap}
-@font-face{font-family:"Averia Sans Libre";src:url(AveriaSansLibre700.woff2);font-weight:700;font-display:swap}
+/* Hanken Grotesk, SIL Open Font License 1.1 */
+@font-face{font-family:"Hanken Grotesk";src:url(HankenGrotesk.woff2);font-weight:300 700;font-display:swap}
 :root{color-scheme:dark;--black:#0d0d0c;--coal:#191918;--ash:#a3a29c;--smoke:#45443f;--paper:#e4e3dd;--bone:#cbcac3}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--black);color:var(--paper);font:17px/1.55 "Averia Sans Libre",Georgia,serif;overflow-x:clip}
-h1,h2,h3,.thought{font-family:"Averia Serif Libre",Georgia,serif;font-weight:400}
+body{margin:0;-webkit-font-smoothing:antialiased;background:var(--black);color:var(--paper);font:17px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:500;letter-spacing:-.022em}
 h1{font-size:clamp(34px,4.6vw,56px);line-height:1.06;margin:0;text-wrap:balance}
 h2{font-size:clamp(27px,3vw,38px);line-height:1.12;margin:0 0 .5em;text-wrap:balance}
 h3{font-size:21px;line-height:1.25;margin:0 0 .3em}
