@@ -18,11 +18,13 @@ CALL, END_CALL = "<tool_call>", "</tool_call>"
 class SharedModel:
     """Weights and tokenizer, shared by the agent, the judge and the bridge model."""
 
-    def __init__(self, name: str = "Qwen/Qwen3-0.6B", device: str | None = None):
+    def __init__(self, name: str = "Qwen/Qwen3-0.6B", device: str | None = None, **load):
         self.name = name
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self.tok = AutoTokenizer.from_pretrained(name)
-        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16)
+        # Never runs the model author's code and never opens a pickle file.
+        self.tok = AutoTokenizer.from_pretrained(name, trust_remote_code=False, **load)
+        self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.bfloat16, use_safetensors=True,
+                                                          trust_remote_code=False, **load)
         self.model.to(self.device).eval()
         params = inspect.signature(self.model.forward).parameters
         self._cache_arg = "past_key_values" if "past_key_values" in params else "cache"
@@ -77,20 +79,47 @@ class HFBackend(Backend):
         self.shared, self.tok = shared, shared.tok
         self.temperature, self.top_p = temperature, top_p
         self.max_chunk_tokens, self.max_think_tokens = max_chunk_tokens, max_think_tokens
-        one = self.tok.convert_tokens_to_ids
-        self.ids = {s: one(s) for s in (THINK, END_THINK, CALL, END_CALL)}
-        self.eos = {one("<|im_end|>"), one("<|endoftext|>")}
+        vocab = self.tok.get_vocab()
+        self.ids = {s: vocab.get(s, -1) for s in (THINK, END_THINK, CALL, END_CALL)}
+        ends = shared.model.generation_config.eos_token_id
+        self.eos = {i for i in [*(ends if isinstance(ends, list) else [ends]), self.tok.eos_token_id,
+                                vocab.get("<|im_end|>"), vocab.get("<|eot_id|>")] if i is not None}
 
     # -- context -----------------------------------------------------------------------------
     def start(self, system, task, tools):
         text = self.tok.apply_chat_template(
             [{"role": "system", "content": system}, {"role": "user", "content": task}],
             tools=tools, tokenize=False, add_generation_prompt=True)
-        text += f"{THINK}\n"
+        return self._reset(text + f"{THINK}\n")
+
+    def _reset(self, text):
         self.tokens = self.shared.encode(text)
         self.cache = DynamicCache()
         self._logits: torch.Tensor | None = None
         return text
+
+    def start_chat(self, messages, thinking=True):
+        """Works with any chat model that has a template. Reasoning is used where the model has it."""
+        thinks = self.ids[END_THINK] >= 0
+        clean = [{**m, "content": strip_markers(self.tok, m["content"])} for m in messages]
+        text = self.tok.apply_chat_template(clean, tokenize=False, add_generation_prompt=True,
+                                            enable_thinking=thinking)
+        if thinks and thinking and not text.rstrip().endswith(THINK):
+            text += f"{THINK}\n"
+        return self._reset(text)
+
+    @torch.inference_mode()
+    def likelihood(self, text):
+        ids = self.shared.encode(text)
+        first = self.next_logits()  # also fills the cache up to here
+        start = self.cache.get_seq_length()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FutureWarning)
+            out = self.shared.model(torch.tensor([ids], device=self.shared.device), use_cache=True,
+                                    **{self.shared._cache_arg: self.cache}).logits[0].float()
+        self.cache.crop(start - self.cache.get_seq_length())
+        logp = torch.log_softmax(torch.cat([first[None], out[:-1]]), -1)
+        return float(logp[range(len(ids)), ids].mean())
 
     @property
     def position(self):

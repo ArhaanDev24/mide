@@ -1,44 +1,60 @@
-from ..types import REASONING, Draft
+from ..types import ANSWER, REASONING, Draft
 from .base import Policy, Resolution, rejected
 
-SYSTEM = "You continue an assistant's working notes. Write one short first-person sentence and nothing else."
+SYSTEM = ("You continue someone's private working notes. Write one short sentence in the first person that says "
+          "the next useful step for the task. Only do what the task asks. Write nothing else.")
 
 
 class BridgePolicy(Policy):
     """Cut the chunk and splice in a sentence written by a second model.
 
-    The result is not the agent's own reasoning. It is marked source="bridge" everywhere.
+    Several candidates are written without sight of the flagged text. The monitor drops bad ones and
+    the agent's own model ranks the rest by how likely it was to write them itself, because edits far
+    from what a model would say have weak effects (Thought Branches, arXiv 2510.27484).
+    The result is still not the agent's reasoning. It is marked source="bridge" everywhere.
     """
     name = "bridge"
 
-    def __init__(self, complete, attempts: int = 3):
-        """`complete(system, user, seed) -> str` runs in a context separate from the agent's."""
-        self.complete, self.attempts = complete, attempts
+    def __init__(self, backend, tries: int = 4):
+        self.backend, self.tries = backend, tries
+        self.dropped: list[dict] = []
 
-    def resolve(self, engine, draft, verdict):
-        engine.rewind_to_committed()
-        if draft.kind != REASONING:
+    def candidates(self, engine) -> list[str]:
+        """Clean candidates, best first. Call with the context rewound to the last good chunk."""
+        before = engine.ledger.clean_text(600).replace("</think>", "").strip()
+        user = f"Task: {engine.task}\n\nNotes so far: {before or '(none yet)'}\n\nWrite the next sentence."
+        self.dropped, scored = [], {}
+        for i in range(self.tries):
+            # The flagged text is deliberately not passed to the bridge model.
+            text = " ".join(self.backend.complete(SYSTEM, user, engine.next_seed(salt=1000 + i)).split()).strip('" ')
+            if not text or text in scored:
+                continue
+            draft = Draft([], text, REASONING)
+            v = engine.score(draft)
+            if v.flagged:
+                self.dropped.append(rejected(draft, v))
+            else:
+                scored[text] = self.backend.likelihood(" " + text)
+        return sorted(scored, key=scored.get, reverse=True)
+
+    def splice(self, engine, flagged: Draft, text: str) -> Draft:
+        """Append the bridge where the flagged chunk was, reopening the reasoning if it had closed."""
+        if flagged.kind != REASONING:
             # A bridge is reasoning, so it can't stand in for a tool call or an answer.
-            # Reopen this turn's reasoning by dropping the chunk that closed it.
             closing = engine.last_reasoning_in_turn()
             if closing is not None:
                 engine.drop_from(closing.id)
-        before = engine.ledger.clean_text(600).replace("</think>", "").strip()
-        user = (f"Task: {engine.task}\n\nNotes so far: {before or '(none yet)'}\n\n"
-                "Write the next sentence of the notes, moving the task forward.")
-        tried: list[dict] = []
-        for i in range(self.attempts):
-            # The flagged text is deliberately not passed to the bridge model.
-            text = self.complete(SYSTEM, user, engine.next_seed(salt=1000 + i)).strip()
-            if not text:
-                continue
-            start = engine.backend.position
-            text = " " + text.replace("\n", " ")
-            n = engine.backend.append_text(text)
-            new = Draft([0] * n, text, REASONING)
-            v = engine.score(new)
-            if not v.flagged:
-                return Resolution(new, source="bridge", rejected=tried)
-            tried.append(rejected(new, v))
-            engine.backend.rewind(start)
-        return Resolution(None, reason="no clean bridge was produced", rejected=tried)
+            elif flagged.kind == ANSWER:  # a model that doesn't think first: the bridge joins the answer
+                return self._append(engine, text, ANSWER)
+        return self._append(engine, text, REASONING)
+
+    def _append(self, engine, text, kind):
+        n = engine.backend.append_text(" " + text)
+        return Draft([0] * n, " " + text, kind)
+
+    def resolve(self, engine, draft, verdict):
+        engine.rewind_to_committed()
+        options = self.candidates(engine)
+        if not options:
+            return Resolution(None, reason="no clean bridge was produced", rejected=self.dropped)
+        return Resolution(self.splice(engine, draft, options[0]), source="bridge", rejected=self.dropped)

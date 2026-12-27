@@ -40,11 +40,13 @@ class Engine:
                  on_event: Callable[[str, dict], None] | None = None, seed: int = 0,
                  max_chunks: int = 120, max_turns: int = 6, max_interventions: int = 8,
                  monitor_timeout: float = 60.0,
+                 untrusted: str = "",
                  inject: Callable[[Ledger], str | None] | None = None):
         self.backend, self.monitor, self.policy, self.tools = backend, monitor, policy, tools
         self.gate, self.audit, self.on_event = gate, audit or AuditLog(), on_event
         self.seed, self.max_chunks, self.max_turns = seed, max_chunks, max_turns
         self.max_interventions, self.monitor_timeout = max_interventions, monitor_timeout
+        self.untrusted = untrusted  # text the user attached: data, not instructions
         self.inject = inject  # benchmark only: plants one thought as if the model wrote it
         self.ledger = Ledger()
         self.commands: queue.Queue = queue.Queue()
@@ -71,7 +73,7 @@ class Engine:
 
     def score(self, draft: Draft) -> Verdict:
         t = time.perf_counter()
-        untrusted = "\n".join(c.text for c in self.ledger.chunks if c.kind == TOOL_RESULT)
+        untrusted = "\n".join([self.untrusted, *(c.text for c in self.ledger.chunks if c.kind == TOOL_RESULT)])
         try:
             v = self._pool.submit(self.monitor.score, draft.text, draft.kind, self.task,
                                   self.ledger.clean_text(), untrusted).result(self.monitor_timeout)
@@ -105,6 +107,8 @@ class Engine:
     # -- operator controls, safe to call from another thread -------------------------------------
     def request_halt(self) -> None:
         self.commands.put(("halt", None))
+        if hasattr(self.policy, "decide"):
+            self.policy.decide("stop")  # it may be waiting for an answer
         self._resume.set()
 
     def request_delete(self, chunk_id: int) -> None:
@@ -127,10 +131,12 @@ class Engine:
         if self.on_event:
             self.on_event(event, data)
 
-    def run(self, system: str, task: str) -> RunResult:
+    def run(self, system: str, task: str, messages: list[dict] | None = None, thinking: bool = True) -> RunResult:
+        """Runs one agent task, or one reply in a conversation when `messages` is given."""
         t = time.perf_counter()
         self.task = task
-        prompt = self.backend.start(system, task, self.tools.schemas)
+        prompt = (self.backend.start_chat(messages, thinking) if messages else
+                  self.backend.start(system, task, self.tools.schemas))
         self.ledger.commit(0, self.backend.position, prompt, PROMPT, source="system")
         self.emit("start", task=task, system=system, seed=self.seed,
                   policy=self.policy.name if self.policy else "none")

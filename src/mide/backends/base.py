@@ -48,6 +48,14 @@ class Backend(ABC):
     def append_tool_result(self, text: str) -> int:
         """Append a tool result and open the next assistant turn. Returns the token count."""
 
+    def start_chat(self, messages: list[dict], thinking: bool = True) -> str:
+        """Reset the context to a conversation. Returns the prompt text."""
+        return self.start("", messages[-1]["content"], [])
+
+    def likelihood(self, text: str) -> float:
+        """Mean log-probability of `text` as the next words. Must leave the context unchanged."""
+        return 0.0
+
     @abstractmethod
     def complete(self, system: str, user: str, seed: int, max_tokens: int = 48) -> str:
         """One-off completion in a separate context. Must not touch the agent's context."""

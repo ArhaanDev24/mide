@@ -9,6 +9,7 @@ import urllib.request
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .codescan import scan_code, template_triggers
 from .monitors.rules import COMPILED
 
 API = "https://huggingface.co"
@@ -40,6 +41,7 @@ class Report:
     findings: list[Finding] = field(default_factory=list)
     skip_files: list[str] = field(default_factory=list)
     tests: dict | None = None
+    fingerprint: dict | None = None
 
     @property
     def level(self) -> str:
@@ -156,6 +158,10 @@ def scan(info: dict, base: dict | None = None, extra: list[Finding] | None = Non
     hidden = [m.group(0) for _, p in COMPILED for m in [p.search(template)] if m]
     if urls or hidden:
         add(WARN, "The chat template contains unusual instructions", "; ".join([*hidden, *urls])[:300])
+    triggers = template_triggers(template)
+    if triggers:
+        add(WARN, "The chat template reacts to secret words",
+            "It behaves differently when the conversation contains: " + ", ".join(repr(t) for t in triggers[:5]))
     if others and base is not None and template and _template(base) and template.strip() != _template(base).strip():
         add(INFO, "The chat template differs from the original model's", "It changes what the model is told in every conversation.")
 
@@ -169,9 +175,32 @@ def scan(info: dict, base: dict | None = None, extra: list[Finding] | None = Non
         r.skip_files += ggufs
     if r.skip_files:
         add(INFO, "Files you can skip", "Duplicate weights in another format: " + ", ".join(r.skip_files[:6]))
-    order = [DANGER, WARN, INFO, OK]
-    r.findings.sort(key=lambda f: order.index(f.level))
+    add_findings(r, [])
     return r
+
+
+def add_findings(r: Report, new: list[Finding]) -> None:
+    order = [DANGER, WARN, INFO, OK]
+    r.findings = sorted([*r.findings, *new], key=lambda f: order.index(f.level))
+
+
+def read_code(info: dict) -> list[Finding]:
+    """Read the author's Python files, if the model asks to run them."""
+    config = info.get("config") or {}
+    if not (config.get("auto_map") or "custom_code" in (info.get("tags") or [])):
+        return []
+    out = []
+    for name in [s["rfilename"] for s in info["siblings"] if s["rfilename"].endswith(".py")][:12]:
+        try:
+            source = ((Path(info["local"]) / name).read_text(errors="replace") if info.get("local") else
+                      _get(f"/{info['id']}/raw/{info['sha']}/{urllib.parse.quote(name)}").decode("utf-8", "replace"))
+        except (CheckError, OSError):
+            out.append(Finding(WARN, f"{name} could not be read", "Its code has not been checked."))
+            continue
+        hits = scan_code(source)
+        if hits:
+            out.append(Finding(WARN, f"{name} does things a model shouldn't need", "It " + "; it ".join(hits) + "."))
+    return out
 
 
 def is_local(text: str) -> bool:
@@ -185,7 +214,7 @@ def check(text: str) -> tuple[Report, dict]:
     if is_local(text):
         from .local import local_info
         info, extra = local_info(Path(text.strip()))
-        return scan(info, None, extra), info
+        return scan(info, None, extra + read_code(info)), info
     info = fetch(parse_id(text))
     parents = (info.get("cardData") or {}).get("base_model") or []
     base = None
@@ -194,7 +223,7 @@ def check(text: str) -> tuple[Report, dict]:
             base = fetch(parse_id(parents if isinstance(parents, str) else parents[0]))
         except CheckError:
             pass  # a missing parent only costs us the template comparison
-    return scan(info, base), info
+    return scan(info, base, read_code(info)), info
 
 
 def text_report(r: Report) -> str:

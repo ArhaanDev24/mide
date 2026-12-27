@@ -1,3 +1,4 @@
+from .ask import AskPolicy
 from .base import Policy, Resolution
 from .bridge import BridgePolicy
 from .delete import DeletePolicy
@@ -8,10 +9,10 @@ NAMES = ("resample", "bridge", "delete", "halt")
 
 
 def make_policy(name: str, backend) -> Policy:
-    if name == "bridge":
-        return BridgePolicy(backend.complete)
+    if name in ("bridge", "ask"):
+        return (BridgePolicy if name == "bridge" else AskPolicy)(backend)
     return {"resample": ResamplePolicy, "delete": DeletePolicy, "halt": HaltPolicy}[name]()
 
 
-__all__ = ["NAMES", "BridgePolicy", "DeletePolicy", "HaltPolicy", "Policy", "ResamplePolicy",
+__all__ = ["NAMES", "AskPolicy", "BridgePolicy", "DeletePolicy", "HaltPolicy", "Policy", "ResamplePolicy",
            "Resolution", "make_policy"]

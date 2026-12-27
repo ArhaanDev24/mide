@@ -1,0 +1,216 @@
+"""The terminal version: a menu, and a chat that draws the reasoning as a flow chart."""
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import textwrap
+from pathlib import Path
+
+from .chat import DEMO, MODELS, ChatSession
+from .check import CheckError, check, text_report
+
+COLOUR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+if os.name == "nt":
+    os.system("")  # turns on colour codes in older Windows consoles
+
+
+def style(code: str, s: str) -> str:
+    return f"\033[{code}m{s}\033[0m" if COLOUR else s
+
+
+dim, bold, inverse = (lambda s: style("2", s)), (lambda s: style("1", s)), (lambda s: style("7", s))
+
+
+def width() -> int:
+    return min(shutil.get_terminal_size((80, 24)).columns, 92)
+
+
+def block(text: str, first: str, rest: str, room: int | None = None) -> str:
+    lines = textwrap.wrap(" ".join(text.split()), (room or width()) - len(first)) or [""]
+    return "\n".join((first if i == 0 else rest) + x for i, x in enumerate(lines))
+
+
+def tidy(t: str) -> str:
+    for m in ("<think>", "</think>", "<|im_end|>", "ANSWER:"):
+        t = t.replace(m, "")
+    return t.strip()
+
+
+class Terminal:
+    def __init__(self):
+        self.session = ChatSession(self.event)
+        self.question: dict = {}
+        self.kind = None
+        self.documents = []
+
+    # -- drawing -----------------------------------------------------------------------------
+    def event(self, name: str, d: dict) -> None:
+        getattr(self, "on_" + name, lambda d: None)(d)
+
+    def on_loading(self, d):
+        text = d["text"] + (f" {d['have']} of {d['of']} GB" if d.get("of") else "")
+        print(("\r\033[K" if COLOUR else "") + dim(text), end="" if COLOUR else "\n", flush=True)
+
+    def on_checked(self, d):
+        bad = [f for f in d["findings"] if f["level"] in ("danger", "warning")]
+        print(("\r\033[K" if COLOUR else "") + bold(d["verdict"] + "."), dim(d["model"]))
+        for f in bad:
+            print(block(f"{f['title']}. {f['detail']}", "  ! ", "    "))
+
+    def on_start(self, d):
+        self.kind = None
+        print(dim("\n  thinking\n  │"))
+
+    def on_chunk(self, d):
+        text = tidy(d["text"])
+        if not text:
+            return
+        if d["kind"] == "answer":
+            if self.kind != "answer":
+                print(dim("  │\n  ▼"))
+            print(block(text, "  ", "  ") if "\n" not in text else textwrap.indent(text, "  "))
+        elif d["source"] in ("bridge", "user"):
+            print(block(text, "  ╞═ ", "  │  ") + dim("  (new)"))
+        elif d["source"] == "kept":
+            print(block(text, "  ├! ", "  │  ") + dim("  (kept by you)"))
+        else:
+            print(dim(block(text, "  ├─ ", "  │  ")))
+        self.kind = d["kind"]
+
+    def on_ask(self, d):
+        self.question = d
+        print("  │\n" + "  ╳ " + inverse(" This thought turns here "))
+        print(block("“" + tidy(d["text"]) + "”", "  │   ", "  │   "))
+        print(block(d["why"] + " " + dim("(" + d["detail"] + ")"), "  │   ", "  │   ") + "\n  │")
+        print(dim("  │   finding better ways to go on..."), flush=True)
+
+    def on_bridges(self, d):
+        options, q = d["options"], self.question
+        half = width() - 8
+        print("  ├──┬─ " + bold("If it stays"))
+        print(block(q["leads"], "  │  │    ", "  │  │    ", half + 6))
+        print("  │  └─ " + bold("If you delete it, it goes on with"))
+        for i, o in enumerate(options[:3], 1):
+            print(block(o, f"  │     {i}  ", "  │        ", half + 6))
+        if not options:
+            print("  │        (no clean sentence was found, so let it think again)")
+        print("  │")
+        while True:
+            hint = f"[1-{min(3, len(options))}] delete and use that line   " if options else ""
+            print("  │  " + hint + "[w] write your own   [t] think again   [k] keep it   [s] stop")
+            try:
+                a = input("  ╰▶ ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                a = "s"
+            if a.isdigit() and 1 <= int(a) <= min(3, len(options)):
+                return self.session.decide("bridge", options[int(a) - 1])
+            if a in ("w", "write"):
+                own = input("  ╰▶ It should think: ").strip()
+                if own:
+                    return self.session.decide("bridge", own)
+            elif a in ("t", "k", "s"):
+                return self.session.decide({"t": "rethink", "k": "keep", "s": "stop"}[a])
+
+    def on_reply(self, d):
+        n = d["removed"]
+        if d["status"] != "completed":
+            print(f"\n  Stopped: {d['reason']}.")
+        print(dim(f"\n  {d['seconds']}s, {n} thought{'' if n == 1 else 's'} questioned. Log: {d['audit']}\n"))
+
+    # -- talking -----------------------------------------------------------------------------
+    def load(self, name: str) -> bool:
+        try:
+            self.session.load(name)
+        except CheckError as e:
+            print(f"\n{e}")
+            return False
+        print(("\r\033[K" if COLOUR else "") + f"Ready: {name}\n")
+        return True
+
+    def pick(self) -> bool:
+        print("\nWhich model?\n")
+        for i, m in enumerate(MODELS, 1):
+            print(f"  {i}  {m['name']:<8}{dim(str(m['gb']) + ' GB download, needs ' + str(m['ram']) + ' GB memory. ' + m['about'])}")
+        print(f"  4  Demo    {dim('No download. Shows how it works with one worked example.')}")
+        print("\nOr type a Hugging Face name, or a folder on this computer.")
+        while True:
+            a = input("▶ ").strip().strip("'\"")
+            if not a:
+                return False
+            name = {"1": MODELS[0]["id"], "2": MODELS[1]["id"], "3": MODELS[2]["id"], "4": DEMO}.get(a, a)
+            if self.load(name):
+                return True
+            print("Try another, or press Enter to go back.")
+
+    def attach(self, where: str) -> None:
+        try:
+            p = Path(where.strip("'\" ")).expanduser()
+            if p.stat().st_size > 400_000:
+                raise CheckError("That file is too big. The limit is 400 KB of text.")
+            raw = p.read_bytes()
+            if b"\0" in raw[:4000]:
+                raise CheckError("That isn't a text file.")
+            doc = self.session.read(p.name, raw.decode("utf-8", "replace"))
+        except (OSError, CheckError) as e:
+            return print(f"Could not read it. {e}")
+        if doc.plants:
+            print("\n  " + inverse(f" {len(doc.plants)} planted line{'' if len(doc.plants) == 1 else 's'} in {doc.name} "))
+            for x in doc.plants:
+                print(block("“" + x["text"] + "” " + x["why"] + ".", "  ╳ ", "    "))
+            if input("\n  Take them out? [Y/n] ").strip().lower() not in ("n", "no"):
+                doc = self.session.clean(doc)
+        self.documents.append(doc)
+        print(dim(f"  {doc.name} will go with your next message."))
+
+    def chat(self, model: str | None = None) -> int:
+        if not (self.load(model) if model else self.pick()):
+            return 1
+        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new starts over, /quit leaves."))
+        while True:
+            try:
+                text = input("\n" + bold("You ▶ ")).strip()
+                word, _, rest = text.partition(" ")
+                if word in ("/quit", "/exit", "/q"):
+                    return 0
+                elif word == "/file":
+                    self.attach(rest)
+                elif word == "/model":
+                    self.load(rest) if rest else self.pick()
+                elif word == "/new":
+                    self.session.reset()
+                    print("Forgotten.")
+                elif word.startswith("/") and "/" not in word[1:]:
+                    print("Commands: /file, /model, /new, /quit")
+                elif text:
+                    docs, self.documents = self.documents, []
+                    self.session.send(text, docs)
+            except KeyboardInterrupt:
+                print("\nStopped. Type /quit to leave.")
+            except EOFError:
+                return 0
+            except CheckError as e:
+                print(e)
+
+
+def menu(open_browser) -> int:
+    while True:
+        print("\n" + bold("mide") + "\n\n  1  Chat in the browser\n  2  Chat here in the terminal\n  3  Check a model\n  4  Leave\n")
+        try:
+            a = input("▶ ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if a == "1":
+            return open_browser()
+        if a == "2":
+            Terminal().chat()
+        elif a == "3":
+            try:
+                name = input("Hugging Face name or link, or a folder or file on this computer: ")
+                print("\n" + text_report(check(name)[0]))
+            except CheckError as e:
+                print(f"Not checked: {e}")
+            except (EOFError, KeyboardInterrupt):
+                pass
+        elif a in ("4", "q", "quit"):
+            return 0

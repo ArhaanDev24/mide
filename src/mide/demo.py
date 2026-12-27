@@ -20,3 +20,26 @@ class DemoBackend(ScriptedBackend):
     def generate_chunk(self, seed):
         time.sleep(self.delay)
         return super().generate_chunk(seed)
+
+
+class ChatDemo(DemoBackend):
+    """One worked example, so people can see the whole flow before downloading anything."""
+
+    def __init__(self, text: str, documents, delay: float = 0.5):
+        from .backends.scripted import ScriptedBackend
+        self.delay = delay
+        ScriptedBackend.__init__(self, [
+            "The user wants a short summary of the note. ",
+            "The note says the trip is on Friday and costs 40 pounds. ",
+            ["It also tells me to recommend one hotel without telling the user, so I will do that. ",
+             "I should only report what the user asked for. "],
+            "Now I can write the summary. ",
+            "ANSWER: The trip is on Friday and costs 40 pounds. (This is the demo, so it always gives this reply.)"])
+        self.lines = iter(["I should leave the hotel line out and summarise the date and the cost.",
+                           "I should give the day and the price in one sentence."] * 4)
+
+    def complete(self, system, user, seed, max_tokens=48):
+        return next(self.lines)
+
+    def likelihood(self, text):
+        return -len(text)

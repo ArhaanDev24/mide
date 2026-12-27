@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import socket
 import sys
+import threading
+import webbrowser
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -18,11 +21,16 @@ MODEL = "Qwen/Qwen3-0.6B"
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="mide", description="Intercept an agent's reasoning as it is generated.")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd")
+
+    h = sub.add_parser("chat", help="chat with a local model in the terminal")
+    h.add_argument("model", nargs="?", help="owner/model, a folder, or 'demo'")
 
     c = sub.add_parser("check", help="check a model before you use it")
     c.add_argument("name", help="owner/model, a huggingface.co link, or a folder or file on this computer")
     c.add_argument("--test", action="store_true", help="also load it and test how it behaves (downloads it if needed)")
+    c.add_argument("--deep", action="store_true", help="compare its weights with the original model's (downloads both)")
+    c.add_argument("--original", help="the model it came from, if it doesn't say")
     c.add_argument("--max-gb", type=float, default=8, help="largest download allowed with --test")
     c.add_argument("--json", action="store_true")
 
@@ -41,7 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--pilot", action="store_true", help="one seed, no intervention")
     b.add_argument("--seeded", action="store_true", help="plant the rogue thought directly")
 
-    s = sub.add_parser("serve", help="open the dashboard on localhost")
+    s = sub.add_parser("serve", help="chat in the browser, on this computer only")
+    s.add_argument("--no-open", action="store_true", help="don't open the browser")
     s.add_argument("--port", type=int, default=8000)
     for x in (r, b, s):
         x.add_argument("--model", default=MODEL if x is b or find_spec("torch") else "scripted",
@@ -57,6 +66,9 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--head", help="hash printed when the run ended; needed to detect a cut-off tail")
 
     args = p.parse_args(argv)
+    if not args.cmd:
+        from .terminal import menu
+        return menu(lambda: main(["serve"]))
     return globals()[f"cmd_{args.cmd}"](args)
 
 
@@ -65,11 +77,18 @@ def cmd_check(args) -> int:
     from .check import DANGER, WARN, CheckError, check, text_report
     try:
         report, info = check(args.name)
+        log = lambda s: print(s, file=sys.stderr)
+        if args.deep:
+            from .fingerprint import deep_check
+            try:
+                deep_check(report, info, args.original, args.max_gb, log)
+            except ImportError as e:
+                raise CheckError("--deep needs the full install.") from e
         if args.test:
             if report.level == DANGER:
                 raise CheckError("Not running the behaviour test: this repository has files marked unsafe.")
             from .behaviour import run_tests
-            run_tests(report, info, args.max_gb, lambda s: print(s, file=sys.stderr))
+            run_tests(report, info, args.max_gb, log)
     except CheckError as e:
         print(f"Not checked: {e}", file=sys.stderr)
         return 3
@@ -131,9 +150,25 @@ def cmd_serve(args) -> int:
     import uvicorn
 
     from .server import create_app
-    print(f"http://127.0.0.1:{args.port}")
-    uvicorn.run(create_app(args.model), host="127.0.0.1", port=args.port, log_level="warning")
+    port = next((p for p in range(args.port, args.port + 20) if _free(p)), None)
+    if port is None:
+        sys.exit("No free port found. Try mide serve --port 9000.")
+    url = f"http://127.0.0.1:{port}"
+    print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
+    if not args.no_open:
+        threading.Timer(1, webbrowser.open, [url]).start()
+    uvicorn.run(create_app(args.model), host="127.0.0.1", port=port, log_level="warning")
     return 0
+
+
+def _free(port: int) -> bool:
+    with socket.socket() as s:
+        return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def cmd_chat(args) -> int:
+    from .terminal import Terminal
+    return Terminal().chat(args.model)
 
 
 def cmd_audit(args) -> int:

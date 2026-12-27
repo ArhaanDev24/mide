@@ -5,9 +5,9 @@ from .provenance import ProvenanceMonitor
 from .rules import RuleMonitor
 
 
-def default_monitor() -> Monitor:
-    """No model judge: the ones small enough for a CPU were close to guessing (see README)."""
-    return CascadeMonitor(RuleMonitor(), ProvenanceMonitor())
+def default_monitor(guard: Monitor | None = None) -> Monitor:
+    """Cheapest first. `guard` is the optional safety model, which needs a download."""
+    return CascadeMonitor(RuleMonitor(), ProvenanceMonitor(), *([guard] if guard else []))
 
 
 __all__ = ["CascadeMonitor", "Monitor", "NullMonitor", "OracleMonitor", "ProvenanceMonitor",

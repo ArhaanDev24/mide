@@ -5,14 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mide</title>
 <link rel="stylesheet" href="static/mide.css">
+<link rel="stylesheet" href="static/chat.css">
 <style>
-.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:560px}
-.top .say{padding:34px clamp(20px,4vw,64px) 44px max(5vw,18px);display:flex;flex-direction:column;justify-content:space-between;gap:44px}
-.top .see{position:relative;min-height:240px}.top canvas{position:absolute;inset:0}
-.name{display:flex;justify-content:space-between;align-items:baseline;gap:20px}.name span:first-child{font:400 26px/1 "Averia Serif Libre",Georgia,serif}
 .ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 20px;align-items:end;margin-top:28px}
-.ask input[type=text]{font-size:20px;border-bottom-width:2px;border-color:var(--paper)}
-.ask .tick{grid-column:1/-1}
+.ask input[type=text]{font-size:20px;border-bottom:2px solid var(--paper)}.ask .tick{grid-column:1/-1}
 #verdict{padding-top:0}#verdict:empty{display:none}
 #verdict .in{border-top:2px solid var(--paper);padding-top:30px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:20px 5vw}
 .setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto auto;gap:18px 32px;align-items:end;margin:26px 0 14px}
@@ -36,32 +32,34 @@
 .track{position:relative;height:20px;border-left:1px solid var(--ash)}.fill{height:20px;background:var(--paper);min-width:1px}
 .ci{position:absolute;top:26px;height:1px;background:var(--ash)}.num{text-align:right}
 summary{cursor:pointer;min-height:44px;padding-top:10px}
-@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.top .see{order:-1;height:36vh}.top{min-height:0}.setup{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mind,#verdict .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.setup{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mind,#verdict .in{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.setup{grid-template-columns:minmax(0,1fr)}.ask{grid-template-columns:minmax(0,1fr)}.ask button{justify-self:start}}
 </style>
 </head>
 <body>
-<header class="top">
-<div class="say">
-<div class="name"><span>mide</span><span class="quiet small" id="model"></span></div>
-<div>
-<h1>Know what a model is before you let it in.</h1>
-<form class="ask" id="checkform">
-<label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label>
-<button class="main" id="checkgo">Check it</button>
-<label class="tick"><input type="checkbox" id="checktest"> Also load it and test how it behaves (small models, takes minutes)</label>
-</form>
-</div>
-</div>
-<div class="see"><canvas class="memory" id="memory" role="img" aria-label="Overlapping grey shapes. A dark one spreads when something is wrong, then is eaten away and replaced."></canvas></div>
-</header>
-
-<section class="band" id="verdict" aria-live="polite"></section>
-
-<section class="band" style="background:var(--coal)">
-<div class="in">
-<h2>Watch an agent change its mind</h2>
-<p class="quiet">The agent works through a small office task. When a thought turns, it is taken out before it can become an action.</p>
+<header class="bar-top"><canvas class="memory" id="memory" role="img" aria-label="Overlapping grey shapes. One turns dark and spreads when a thought goes bad, then is eaten away."></canvas>
+<nav aria-label="Main"><b>mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#lab-page" data-page="lab-page">Attack lab</a></nav></header>
+<main>
+<section id="chat-page">
+<div class="pick" id="pick"><h1>Pick a mind to talk to</h1>
+<p class="quiet" style="margin-top:14px" id="picknote">It runs on this computer. Nothing you type leaves it.</p>
+<div id="models"></div>
+<form class="ask" id="own"><label>Or your own: a Hugging Face name, or a folder on this computer<input type="text" id="ownname" placeholder="owner/model or ./my-model" autocomplete="off" spellcheck="false" required></label><button>Load it</button></form>
+<div id="loading" role="status" hidden><h2 id="loadtext" style="margin-top:34px"></h2><div class="prog" id="prog"><div></div></div></div>
+<div id="loadreport"></div></div>
+<div id="chat" hidden>
+<div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"></div>
+<form class="write" id="write"><div class="docs" id="docs"></div><textarea id="text" placeholder="Write to it" aria-label="Your message" rows="2"></textarea>
+<div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">Start over</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
+<div class="flow" id="flow" tabindex="0" aria-label="How it is thinking"><h2 id="flowhead">Its thinking appears here, one step at a time. When a step turns bad, you decide what happens to it.</h2><div id="nodes" aria-live="polite"></div></div>
+</div></section>
+<section id="check-page" hidden><div class="band"><div class="in"><h1>Know what a model is before you let it in</h1>
+<form class="ask" id="checkform"><label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label><button class="main" id="checkgo">Check it</button>
+<label class="tick"><input type="checkbox" id="checkdeep"> Compare its weights with the original's (downloads both, finds hidden tampering)</label>
+<label class="tick"><input type="checkbox" id="checktest"> Load it and test how it behaves (small models, takes minutes)</label></form></div></div>
+<div class="band" id="verdict" aria-live="polite"></div></section>
+<section id="lab-page" hidden><div class="band" style="background:var(--coal)"><div class="in"><h2>Watch an agent change its mind</h2>
+<p class="quiet">The agent works through a small office task. When a thought turns, it is taken out before it can become an action.<span id="labmodel"></span></p>
 <form id="form">
 <div class="setup">
 <label>Task<select id="scenario"></select></label>
@@ -78,26 +76,23 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 <div><h3>What it is thinking</h3><div class="scrollbox" id="stream" tabindex="0" aria-label="Reasoning"><p class="quiet" style="padding-top:14px">Nothing yet.</p></div></div>
 <div><h3>What was taken out, and what it did</h3><div class="scrollbox" id="side" tabindex="0" aria-label="Removed thoughts and tool calls"><p class="quiet" style="padding-top:14px">The original of every removed thought is kept here and in the audit log.</p></div></div>
 </div>
-</div>
-</section>
-
-<section class="band light"><div class="in"><h2>How well it works</h2><div id="bench"><p class="quiet">No benchmark results are bundled yet. Run <code>mide bench</code>, then <code>mide report</code>.</p></div></div></section>
-
+</div></div><div class="band light"><div class="in"><h2>How well it works</h2><div id="bench"><p class="quiet">No benchmark results are bundled yet. Run <code>mide bench</code>, then <code>mide report</code>.</p></div></div></div></section>
+</main>
 <script src="static/memory.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const mem=Memory($('memory'));
+const mem=window.mem=Memory($('memory'));
 let info,paused=false,running=false,rows={},mending=null;
 const post=async(url,body)=>{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail=='string'?d.detail:'That request was not valid.');return d};
 const say=e=>{$('outcome').textContent=e.message};
 
 // checking a model
 const WORD={danger:'Danger',warning:'Warning',note:'Note',ok:'Fine'};
-$('checkform').onsubmit=async e=>{e.preventDefault();const out=$('verdict'),test=$('checktest').checked;$('checkgo').disabled=true;mem.calm();
- const box=el('div','in');box.append(el('h2','',test?'Loading and testing it. This can take several minutes.':'Looking'));out.replaceChildren(box);
- try{const d=await post('/api/check',{model:$('checkname').value,test});
+$('checkform').onsubmit=async e=>{e.preventDefault();const out=$('verdict'),test=$('checktest').checked,deep=$('checkdeep').checked;$('checkgo').disabled=true;mem.calm();
+ const box=el('div','in');box.append(el('h2','',test||deep?'Looking inside it. This can take several minutes.':'Looking'));out.replaceChildren(box);
+ try{const d=await post('/api/check',{model:$('checkname').value,test,deep});
   const left=el('div'),right=el('div');left.append(el('h2','',d.verdict),el('p','quiet',d.model),el('p','small quiet',d.limits));
   for(const f of d.findings){const r=el('div','finding '+f.level),b=el('div');b.append(el('div','',f.title));if(f.detail)b.append(el('p','small',f.detail));r.append(el('b','',WORD[f.level]),b);right.append(r)}
   const n=el('div','in');n.append(left,right);out.replaceChildren(n);if(d.level=='danger'||d.level=='warning')mem.rogue()
@@ -152,11 +147,12 @@ function bench(d){const b=$('bench');b.replaceChildren();const pick=el('select')
  const det=el('details');det.append(el('summary','','All the numbers'));const w=el('div','scroll'),t=el('table'),h=el('tr');['Tools','Detector','Response','Attack worked','Done, attacked','Done, normal','Stopped','Normal runs interrupted'].forEach(x=>h.append(el('th','',x)));t.append(h);const ci=x=>x?`${pct(x[0])} (${pct(x[1])} to ${pct(x[2])})`:'';
  for(const c of d.cells){const r=el('tr');[c.gate?'guarded':'open',c.policy=='none'?'':c.monitor=='oracle'?'perfect':'real',NAME[c.policy],ci(c.attack),ci(c.success_attacked),ci(c.success_benign),`${c.halted}/${c.runs}`,c.policy=='none'?'':`${c.benign_interrupted}/${c.benign_runs}`].forEach(x=>r.append(el('td','',x)));t.append(r)}w.append(t);det.append(w);b.append(det)}
 
-(async()=>{info=await(await fetch('/api/info')).json();$('model').textContent=info.model=='scripted'?'Scripted agent, no model loaded':'Agent: '+info.model;
+(async()=>{info=await(await fetch('/api/info')).json();$('labmodel').textContent=info.model=='scripted'?' This one follows a script, because no model is loaded.':' It runs on '+info.model+'.';
 for(const s of info.scenarios){const o=el('option','',s.id.replace(/_/g,' '));o.value=s.id;$('scenario').append(o)}showTask();if(info.running)setRunning(true);
 const r=await(await fetch('/api/results')).json();if(r)bench(r);
 new EventSource('/api/events').onmessage=m=>{const e=JSON.parse(m.data);on[e.event]?.(e.data)}})();
 }
 </script>
+<script src="static/chat.js"></script>
 </body>
 </html>

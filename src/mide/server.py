@@ -5,16 +5,18 @@ import asyncio
 import json
 import threading
 import time
+from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .audit import AuditLog
+from .chat import MODELS, ChatSession, Document
 from .check import DANGER, CheckError, check
 from .cli import make_backend
 from .engine import Engine
@@ -38,6 +40,28 @@ class RunRequest(BaseModel):
 class CheckRequest(BaseModel):
     model: str
     test: bool = False
+    deep: bool = False
+
+
+class LoadRequest(BaseModel):
+    model: str
+
+
+class Doc(BaseModel):
+    name: str = Field(max_length=200)
+    text: str = Field(max_length=400_000)
+    plants: list[dict] = []
+
+
+class ChatRequest(BaseModel):
+    text: str = Field(max_length=40_000)
+    documents: list[Doc] = Field(default=[], max_length=8)
+    thinking: bool = True
+
+
+class Decision(BaseModel):
+    action: Literal["bridge", "rethink", "keep", "stop"]
+    text: str | None = Field(default=None, max_length=1000)
 
 
 class Control(BaseModel):
@@ -54,6 +78,7 @@ class State:
         self.running = False
         self.shared = None
         self.lock = threading.Lock()
+        self.chat: list[dict] = []
 
 
 def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"), delay: float = 0.6) -> FastAPI:
@@ -72,6 +97,89 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
 
     def push(event: str, data: dict) -> None:
         st.events.append({"run": st.run, "event": event, "data": data})
+
+    session = ChatSession(lambda event, data: st.chat.append({"event": event, "data": data}), runs)
+    busy = threading.Lock()
+
+    def background(job) -> None:
+        if not busy.acquire(blocking=False):
+            raise HTTPException(409, "mide is still busy with the last thing you asked for.")
+
+        def go():
+            try:
+                job()
+            except CheckError as e:
+                st.chat.append({"event": "problem", "data": {"text": str(e)}})
+            except MemoryError:
+                st.chat.append({"event": "problem", "data": {"text": "Your computer ran out of memory. Try a smaller model."}})
+            except Exception as e:
+                st.chat.append({"event": "problem", "data": {"text": f"Something broke: {e!r}"}})
+            finally:
+                busy.release()
+        threading.Thread(target=go, daemon=True).start()
+
+    @app.get("/api/chat/info")
+    def chat_info():
+        return {"model": session.model, "models": MODELS, "full": find_spec("torch") is not None, "busy": busy.locked()}
+
+    @app.post("/api/chat/load")
+    def chat_load(req: LoadRequest):
+        def job():
+            session.load(req.model)
+            st.chat.append({"event": "ready", "data": {"model": session.model}})
+        background(job)
+        return {"ok": True}
+
+    @app.post("/api/chat/document")
+    def chat_document(doc: Doc):
+        return {"name": doc.name, "text": doc.text, "plants": session.read(doc.name, doc.text).plants}
+
+    @app.post("/api/chat/clean")
+    def chat_clean(doc: Doc):
+        try:
+            return {"name": doc.name, "text": session.clean(Document(doc.name, doc.text, doc.plants)).text, "plants": []}
+        except TypeError as e:
+            raise HTTPException(422, "Those findings don't match.") from e
+
+    @app.post("/api/chat/send")
+    def chat_send(req: ChatRequest):
+        if not req.text.strip():
+            raise HTTPException(422, "Write something first.")
+        if not session.ready:
+            raise HTTPException(409, "Pick a model first.")
+        background(lambda: session.send(req.text, [Document(d.name, d.text) for d in req.documents], req.thinking))
+        return {"ok": True}
+
+    @app.post("/api/chat/decide")
+    def chat_decide(d: Decision):
+        session.decide(d.action, d.text)
+        return {"ok": True}
+
+    @app.post("/api/chat/stop")
+    def chat_stop():
+        session.stop()
+        return {"ok": True}
+
+    @app.post("/api/chat/new")
+    def chat_new():
+        if busy.locked():
+            raise HTTPException(409, "Stop the current reply first.")
+        session.reset()
+        st.chat.clear()
+        return {"ok": True}
+
+    @app.get("/api/chat/events")
+    async def chat_events(request: Request):
+        async def stream():
+            i = 0
+            while not await request.is_disconnected():
+                if i > len(st.chat):
+                    i = 0
+                while i < len(st.chat):
+                    yield f"data: {json.dumps(st.chat[i])}\n\n"
+                    i += 1
+                await asyncio.sleep(0.08)
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
 
     def work(req: RunRequest) -> None:
         s = BY_ID[req.scenario]
@@ -117,6 +225,9 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
         # A plain def: FastAPI runs it in a thread, so a long test does not block the page.
         try:
             report, info = check(req.model)
+            if req.deep:
+                from .fingerprint import deep_check
+                deep_check(report, info)
             if req.test:
                 if report.level == DANGER:
                     raise CheckError("Not testing it: it has files marked unsafe.")
