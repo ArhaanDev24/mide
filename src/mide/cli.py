@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import socket
 import sys
 import threading
@@ -20,6 +21,10 @@ MODEL = "Qwen/Qwen3-0.6B"
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Libraries print their own bars and notices. mide reports progress itself, in plain words.
+    os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
+    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
+    os.environ.setdefault("HF_HUB_VERBOSITY", "error")
     p = argparse.ArgumentParser(prog="mide", description="Intercept an agent's reasoning as it is generated.")
     sub = p.add_subparsers(dest="cmd")
 

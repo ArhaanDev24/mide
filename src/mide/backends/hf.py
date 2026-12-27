@@ -7,10 +7,12 @@ from dataclasses import replace
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
+from transformers.utils import logging
 
 from ..types import ANSWER, REASONING, TOOL_CALL, Draft
 from .base import Backend
 
+logging.disable_progress_bar()
 THINK, END_THINK = "<think>", "</think>"
 CALL, END_CALL = "<tool_call>", "</tool_call>"
 
