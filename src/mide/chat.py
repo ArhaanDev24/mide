@@ -22,7 +22,6 @@ MODELS = [
     {"id": "Qwen/Qwen3-1.7B", "name": "Medium", "gb": 4.1, "ram": 8, "about": "Better answers, slower."},
     {"id": "Qwen/Qwen3-4B", "name": "Large", "gb": 8.1, "ram": 16, "about": "Best answers of the three. A graphics card is recommended."},
 ]
-DEMO = "demo"
 MAX_HISTORY = 12_000  # characters of earlier conversation sent back to the model
 
 
@@ -64,6 +63,10 @@ class ChatSession:
         self.lock = threading.Lock()  # one load or one reply at a time
         self.turn = 0
 
+    def new_backend(self):
+        from .backends.hf import HFBackend
+        return HFBackend(self.shared, max_think_tokens=400)
+
     @property
     def ready(self) -> bool:
         return self.model is not None
@@ -72,10 +75,6 @@ class ChatSession:
     def load(self, name: str, label: str | None = None) -> None:
         """Check the model, then load it and the safety models. Raises CheckError with a plain reason."""
         with self.lock:
-            if name == DEMO:
-                self.model, self.shared, self.guard, self.scanner = DEMO, None, None, DocumentScanner()
-                self.reset()
-                return
             if find_spec("torch") is None:
                 raise CheckError("This is the small install, which can check models but not run them. "
                                  "Run the install command from the website again to get everything.")
@@ -165,12 +164,7 @@ class ChatSession:
             while past and past[0]["role"] != "user":
                 past.pop(0)
             messages = [{"role": "system", "content": SYSTEM}, *past, {"role": "user", "content": content}]
-            if self.model == DEMO:
-                from .demo import ChatDemo
-                backend = ChatDemo(text, documents)
-            else:
-                from .backends.hf import HFBackend
-                backend = HFBackend(self.shared, max_think_tokens=400)
+            backend = self.new_backend()
             self.policy = make_policy(self.mode, backend) if self.mode != "none" else None
             audit = AuditLog(self.runs / f"chat-{int(time.time() * 1000)}.jsonl")
             self.engine = Engine(backend, default_monitor(self.guard), self.policy, NoTools(), None, audit, self.emit,

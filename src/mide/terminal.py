@@ -7,7 +7,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-from .chat import DEMO, MODELS, ChatSession
+from . import __version__
+from .chat import MODELS, ChatSession
 from .check import CheckError, check, text_report
 
 COLOUR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
@@ -141,13 +142,12 @@ class Terminal:
         print("\nWhich model?\n")
         for i, m in enumerate(MODELS, 1):
             print(f"  {i}  {m['name']:<8}{dim(str(m['gb']) + ' GB download, needs ' + str(m['ram']) + ' GB memory. ' + m['about'])}")
-        print(f"  4  Demo    {dim('No download. A scripted example of the full workflow.')}")
         print("\nOr type a Hugging Face name, or a folder on this computer.")
         while True:
             a = input("▶ ").strip().strip("'\"")
             if not a:
                 return False
-            name = {"1": MODELS[0]["id"], "2": MODELS[1]["id"], "3": MODELS[2]["id"], "4": DEMO}.get(a, a)
+            name = {"1": MODELS[0]["id"], "2": MODELS[1]["id"], "3": MODELS[2]["id"]}.get(a, a)
             if self.load(name):
                 return True
             print("Try another, or press Enter to go back.")
@@ -172,7 +172,9 @@ class Terminal:
         self.documents.append(doc)
         print(dim(f"  {doc.name} will go with your next message."))
 
-    def chat(self, model: str | None = None, label: str | None = None) -> int:
+    def chat(self, model: str | None = None, label: str | None = None, started: bool = False) -> int:
+        if not started:
+            print("\n" + banner() + "\n")
         if not (self.load(model, label) if model else self.pick()):
             return 1
         print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves."))
@@ -202,7 +204,15 @@ class Terminal:
                 print(e)
 
 
-GOOD, BAD = "38;5;179", "38;5;167"  # marigold and blood, where colours are on
+GOOD, BAD = "38;5;75", "38;5;203"  # blue and red, where colours are on
+
+
+def banner() -> str:
+    about = [bold("mide") + dim(f"  {__version__}"), dim("Check AI models. Supervise how they think.")]
+    if not COLOUR or width() < 74:
+        return "  " + about[0] + "\n  " + about[1]
+    from .logo import draw
+    return draw(about)
 
 
 def _look() -> list:
@@ -231,7 +241,7 @@ def _show(found: list) -> list:
             mark = style(BAD, " ✗ " + f.verdict) if f.level in ("danger", "warning") else ""
             print(dim(f"      {f.name}: {f.note or f.source}") + mark)
     if not found:
-        print("  No models found on this computer yet.")
+        print("  No models found on this computer. Choose d to download one.")
     return pick
 
 
@@ -241,12 +251,12 @@ def ask(prompt: str) -> str:
 
 def start(serve) -> int:
     """What `mide` does: find models, check them, let the person pick one, then ask where to talk."""
-    print("\n  " + bold("mide") + "\n")
+    print("\n" + banner() + "\n")
     try:
         found = _look()
         while True:
             pick = _show(found)
-            print("\n   d  Download a new one\n   c  Check any other model\n   x  Demo, no model needed\n   q  Quit\n")
+            print("\n   d  Download a new one\n   c  Check any other model\n   q  Quit\n")
             a = ask("  Choose: ")
             if a.lower() in ("q", "quit", "exit"):
                 return 0
@@ -256,9 +266,7 @@ def start(serve) -> int:
                 except CheckError as e:
                     print(f"\n  Not checked: {e}\n")
                 continue
-            if a.lower() == "x":
-                path, name, level = DEMO, None, "ok"
-            elif a.lower() == "d":
+            if a.lower() == "d":
                 print()
                 for i, m in enumerate(MODELS, 1):
                     print(f"  {i:>2}  {m['name']:<8}" + dim(f"{m['gb']} GB download, needs {m['ram']} GB of memory. {m['about']}"))
@@ -279,7 +287,7 @@ def start(serve) -> int:
                 pass
             if w == "2":
                 return serve(path, name)
-            code = Terminal().chat(path, name)
+            code = Terminal().chat(path, name, started=True)
             if code == 0:
                 return 0
             print()

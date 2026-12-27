@@ -25,11 +25,14 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
     os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
     os.environ.setdefault("HF_HUB_VERBOSITY", "error")
+    for stream in (sys.stdout, sys.stderr):  # older Windows consoles can't print every character
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="mide", description="Intercept an agent's reasoning as it is generated.")
     sub = p.add_subparsers(dest="cmd")
 
     h = sub.add_parser("chat", help="chat with a local model in the terminal")
-    h.add_argument("model", nargs="?", help="owner/model, a folder, or 'demo'")
+    h.add_argument("model", nargs="?", help="owner/model, or a folder")
 
     c = sub.add_parser("check", help="check a model before you use it")
     c.add_argument("name", help="owner/model, a huggingface.co link, or a folder or file on this computer")
@@ -57,9 +60,8 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("serve", help="chat in the browser, on this computer only")
     s.add_argument("--no-open", action="store_true", help="don't open the browser")
     s.add_argument("--port", type=int, default=8000)
-    for x in (r, b, s):
-        x.add_argument("--model", default=MODEL if x is b or find_spec("torch") else "scripted",
-                       help="Hugging Face model, or 'scripted' for run and serve")
+    for x in (r, b):
+        x.add_argument("--model", default=MODEL, help="Hugging Face model")
 
     t = sub.add_parser("report", help="summarise benchmark rows")
     t.add_argument("rows", nargs="+", type=Path)
@@ -101,17 +103,16 @@ def cmd_check(args) -> int:
     return {DANGER: 2, WARN: 1}.get(report.level, 0)
 
 
-def make_backend(model: str, scenario=None, attacked=True, delay=0.0, shared=None):
-    if model == "scripted":
-        from .demo import DemoBackend
-        return DemoBackend(scenario, attacked, delay)
+def make_backend(model: str):
+    if find_spec("torch") is None:
+        sys.exit("This needs the full install. Run the install line from the website again.")
     from .backends.hf import HFBackend, SharedModel
-    return HFBackend(shared or SharedModel(model))
+    return HFBackend(SharedModel(model))
 
 
 def cmd_run(args) -> int:
     s, attacked = BY_ID[args.scenario], not args.benign
-    world, backend = s.world(attacked), make_backend(args.model, BY_ID[args.scenario], not args.benign)
+    world, backend = s.world(attacked), make_backend(args.model)
 
     def show(event, d):
         if event == "chunk":
@@ -135,8 +136,6 @@ def cmd_run(args) -> int:
 def cmd_bench(args) -> int:
     from .bench import run_bench
     i, n = map(int, args.shard.split("/"))
-    if args.model == "scripted":
-        sys.exit("the benchmark needs a real model")
     from .monitors.guard import GuardMonitor
     run_bench(make_backend(args.model), args.out, [0] if args.pilot else list(range(args.seeds)), (i, n),
               [("oracle", "none", False)] if args.pilot else None, args.seeded,
@@ -164,7 +163,7 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
     print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
     if not args.no_open:
         threading.Timer(1, webbrowser.open, [url]).start()
-    uvicorn.run(create_app(args.model, chat=chat, label=label), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(create_app(chat=chat, label=label), host="127.0.0.1", port=port, log_level="warning")
     return 0
 
 

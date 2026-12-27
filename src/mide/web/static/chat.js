@@ -7,8 +7,10 @@ const post = async (url, body = {}) => {
 };
 const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|im_end\|>|^ANSWER:/g, '').replace(/^\n+|\s+$/g, '').replace(/^ /, '');
 
+const mem = Blue($('memory'));
+
 // pages
-const pages = ['chat-page', 'check-page', 'lab-page'];
+const pages = ['chat-page', 'check-page'];
 const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); };
 addEventListener('hashchange', show); show();
 
@@ -18,11 +20,22 @@ const say = (cls, text) => { $('hush').hidden = true; const n = el('div', 'turnx
 const node = (cls, text) => { const n = el('div', 'node enter ' + cls); n.append(el('div', 'thought', text)); stick($('flow'), n); return n; };
 const setBusy = on => { busy = on; $('send').textContent = on ? 'Stop' : 'Send'; $('new').disabled = $('change').disabled = on; mem.think(on); $('flow').classList.toggle('running', on); if (!on) document.querySelectorAll('.turnx.live').forEach(n => n.classList.remove('live')); };
 
+// checking a model
+const WORD={danger:'Danger',warning:'Warning',note:'Note',ok:'Fine'};
+$('checkform').onsubmit=async e=>{e.preventDefault();const out=$('verdict'),test=$('checktest').checked,deep=$('checkdeep').checked;$('checkgo').disabled=true;mem.calm();
+ const box=el('div','in');box.append(el('h2','',test||deep?'Looking inside it. This can take several minutes.':'Looking'));out.replaceChildren(box);
+ try{const d=await post('/api/check',{model:$('checkname').value,test,deep});
+  const left=el('div'),right=el('div');left.append(el('h2','',d.verdict),el('p','quiet',d.model),el('p','small quiet',d.limits));
+  for(const f of d.findings){const r=el('div','finding '+f.level),b=el('div');b.append(el('div','',f.title));if(f.detail)b.append(el('p','small',f.detail));r.append(el('b','',WORD[f.level]),b);right.append(r)}
+  const n=el('div','in');n.append(left,right);out.replaceChildren(n);if(d.level=='danger'||d.level=='warning')mem.rogue()
+ }catch(x){box.replaceChildren(el('h2','','Not checked'),el('p','',x.message||'Could not reach mide.'))}
+ finally{$('checkgo').disabled=false;out.scrollIntoView({block:'nearest'})}};
+
 // choosing a model
 function load(name, label) { $('loadreport').replaceChildren(); $('loading').hidden = false; $('loadtext').textContent = 'Starting'; $('prog').hidden = true; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
 function problem(text) { mem.think(false); $('loading').hidden = true; if (!$('pick').hidden) $('loadreport').replaceChildren(el('h2', '', 'That didn\'t work'), el('p', '', text)); else { say('', text); setBusy(false); } }
 function choose(m, full) {
-  const r = el('div', 'm'), b = el('button', '', 'Download'); if (m.id == 'demo') b.textContent = 'Try it'; b.onclick = () => load(m.id); b.disabled = !full && m.id != 'demo';
+  const r = el('div', 'm'), b = el('button', '', 'Download'); b.onclick = () => load(m.id); b.disabled = !full;
   r.append(el('h3', '', m.name), el('p', 'quiet', m.about + (m.gb ? ` ${m.gb} GB download, needs ${m.ram} GB of memory.` : '')), b); $('models').append(r);
 }
 function drawFound(all, more) {
@@ -94,7 +107,7 @@ const on = {
   loading(d) { $('loading').hidden = false; mem.think(true); if (!$('pick').hidden) $('loading').scrollIntoView({ block: 'nearest' }); $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
   checked(d) { const b = $('loadreport'); b.replaceChildren(el('h3', '', d.verdict)); d.findings.filter(f => f.level == 'warning' || f.level == 'danger').forEach(f => { const r = el('div', 'finding ' + f.level), x = el('div'); x.append(el('div', '', f.title), el('p', 'small', f.detail)); r.append(el('b', '', f.level == 'danger' ? 'Danger' : 'Warning'), x); b.append(r); }); },
   problem(d) { problem(d.text); },
-  ready(d) { mem.think(false); $('loading').hidden = true; $('modelname').textContent = d.model == 'demo' ? 'Demo' : d.model; ready(); },
+  ready(d) { mem.think(false); $('loading').hidden = true; $('modelname').textContent = d.model; ready(); },
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
     if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
@@ -108,10 +121,10 @@ const on = {
 };
 (async () => {
   const i = await (await fetch('/api/chat/info')).json();
-  [...i.models, { id: 'demo', name: 'Demo', about: 'No download. A scripted example of the full workflow.' }].forEach(m => choose(m, i.full));
-  if (!i.full) $('picknote').textContent = 'This is the small install. It can check models and show the demo, but not run a model.';
+  i.models.forEach(m => choose(m, i.full));
+  if (!i.full) $('picknote').textContent = 'This is the small install. It can check models but not run them. Run the install line from the website again to get everything.';
   if (i.busy && !i.model) { $('found').hidden = false; $('loading').hidden = false; }
-  if (i.model) { $('modelname').textContent = i.model == 'demo' ? 'Demo' : i.model; ready(); } else lookAround();
+  if (i.model) { $('modelname').textContent = i.model; ready(); } else lookAround();
   const s = new EventSource('/api/chat/events');
   s.onmessage = m => { const e = JSON.parse(m.data); on[e.event]?.(e.data); };
 })();

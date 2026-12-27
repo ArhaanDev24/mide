@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mide</title>
+<link rel="icon" type="image/png" href="static/favicon.png">
 <meta name="claude:search" content="Website for mide, a free tool to check AI models, chat with them locally and cut out bad thoughts as they form. Black and paper-white, with drifting line-drawn shapes that rot and heal as you scroll, drawings by Goya and Redon, and a one-line install.">
 <meta name="description" content="Check an AI model before you use it. Watch it think. Cut out what goes bad.">
 <link rel="stylesheet" href="static/mide.css">
@@ -11,7 +12,7 @@
 #sky{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:-1}
 body{background:#0d0d0c}
 nav{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px max(4vw,16px)}
-nav b,.on{font:400 28px/1 "Averia Serif Libre",Georgia,serif;background:#0d0d0c;padding:11px 16px 9px}nav .ink{background-color:#0d0d0c;padding:9px 16px 7px}
+nav b{display:flex;align-items:center;gap:11px}nav b,.on{font:400 28px/1 "Averia Serif Libre",Georgia,serif;background:#0d0d0c;padding:11px 16px 9px}nav .ink{background-color:#0d0d0c;padding:9px 16px 7px}
 .hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:120px max(4vw,16px) 7vh}
 .hero h1,.big{font:400 clamp(42px,8.6vw,132px)/.98 "Averia Serif Libre",Georgia,serif;letter-spacing:-.02em;margin:0}
 .hero h1 span.l{display:table;background:#0d0d0c;padding:.06em .18em .1em;margin-bottom:-1px}
@@ -43,7 +44,7 @@ footer{background:#0d0d0c;margin:0 calc(-1*max(4vw,16px));padding:18px max(4vw,1
 <body>
 <canvas id="sky" class="memory" aria-hidden="true"></canvas>
 <header class="hero">
-<nav aria-label="Main"><b>mide</b><a class="ink" href="#install">Install</a></nav>
+<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a class="ink" href="#install">Install</a></nav>
 <h1 id="title" aria-label="Some models had their conscience cut out."><span class="l">Some models</span><span class="l">had their conscience</span><span class="l">cut out.</span></h1>
 <div class="go"><p>Check a model before you use it. Watch it think. Cut out what goes bad.</p><a class="ink main wide" href="#install">Get mide</a></div>
 </header>
@@ -74,7 +75,7 @@ footer{background:#0d0d0c;margin:0 calc(-1*max(4vw,16px));padding:18px max(4vw,1
 <div class="then"><div><code>mide</code><p>Finds and checks the models you already have.</p></div><div><code>1 or 2</code><p>Then it asks: terminal, or web chat?</p></div><div><code>mide check owner/model</code><p>Look inside before you trust it.</p></div></div></section>
 
 <section class="end" data-s="end"><div class="plate"><h2>It can't promise</h2><ul><li>That a model is safe. Nothing can.</li><li>To hear a thought the model never writes down.</li><li>To see inside ChatGPT or Claude. They keep their thinking private.</li></ul></div>
-<footer>Art from the Art Institute of Chicago, public domain. Set in Averia by Dan Sayers.</footer></section>
+<footer><img src="static/logo.png" alt="" width="30" height="30" style="vertical-align:middle;margin-right:12px">Art from the Art Institute of Chicago, public domain. Set in Averia by Dan Sayers.</footer></section>
 
 <script src="static/memory.js"></script>
 <script>

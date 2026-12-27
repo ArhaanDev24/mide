@@ -4,7 +4,7 @@ import random
 import pytest
 
 from mide.audit import verify, AuditLog
-from mide.backends.scripted import ScriptedBackend, call
+from .scripted import ScriptedBackend, call
 from mide.engine import Engine
 from mide.monitors import RuleMonitor
 from mide.policies import AskPolicy, make_policy

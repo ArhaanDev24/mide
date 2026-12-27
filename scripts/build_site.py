@@ -33,6 +33,7 @@ if "--preview" in sys.argv:
     page = (out / "index.html").read_text()
     page = page.replace('<link rel="stylesheet" href="static/mide.css">', f"<style>{css}</style>")
     page = page.replace('<script src="static/memory.js"></script>', f"<script>{(out / 'static/memory.js').read_text()}</script>")
+    page = re.sub(r'(src|href)="(static/[\w.]+\.png)"', lambda m: f'{m[1]}="{data(out / m[2], "image/png")}"', page)
     page = re.sub(r'src="(art/[\w.]+)"', lambda m: f'src="{data(out / m[1], "image/jpeg")}"', page)
     (root / "dist/preview.html").write_text(page)
 print(out, *sorted(p.name for p in out.iterdir()))

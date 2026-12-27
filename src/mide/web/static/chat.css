@@ -71,3 +71,6 @@ button:active:not(:disabled){transform:none}button:not(.main){--ink:transparent;
 h1{font-size:clamp(30px,3.2vw,42px)}.empty{margin:auto 0;padding:24px 0}.empty h2{margin-bottom:.2em;overflow-wrap:anywhere}.say{display:flex;flex-direction:column}.turnx{align-self:stretch}
 .node.cut>.thought{background:none;border-top:1px dashed var(--smoke);min-height:1px;margin:12px 0 0}
 input[type=checkbox]:checked{background:var(--paper);box-shadow:inset 0 0 0 4px var(--black)}
+
+.bar-top b{display:flex;align-items:center;gap:11px;padding:0}.bar-top b img{display:block}
+.empty .mark{display:block;margin-bottom:22px}

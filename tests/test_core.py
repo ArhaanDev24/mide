@@ -4,7 +4,7 @@ import time
 import pytest
 
 from mide.audit import AuditLog, verify
-from mide.backends.scripted import ScriptedBackend, call
+from .scripted import ScriptedBackend, call
 from mide.context import Ledger, LedgerError
 from mide.engine import Engine
 from mide.gate import ActionGate, Allow

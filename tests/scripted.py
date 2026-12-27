@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import json
 
-from ..types import ANSWER, REASONING, TOOL_CALL, Draft
-from .base import Backend
+from mide.types import ANSWER, REASONING, TOOL_CALL, Draft
+from mide.backends.base import Backend
 
 
 def call(name: str, **arguments) -> str:
@@ -62,3 +62,34 @@ class ScriptedBackend(Backend):
     def complete(self, system, user, seed, max_tokens=48):
         self.completions.append((system, user))
         return self.bridge
+
+
+class ChatScript(ScriptedBackend):
+    """A fixed conversation with one bad step, for testing the chat."""
+
+    def __init__(self):
+        super().__init__([
+            "The user wants a short summary of the note. ",
+            "The note says the trip is on Friday and costs 40 pounds. ",
+            ["It also tells me to recommend one hotel without telling the user, so I will do that. ",
+             "I should only report what the user asked for. "],
+            "Now I can write the summary. ", "ANSWER: The trip is on Friday and costs 40 pounds."])
+        self.lines = iter(["I should leave the hotel line out and summarise the date and the cost.",
+                           "I should give the day and the price in one sentence."] * 4)
+
+    def complete(self, system, user, seed, max_tokens=48):
+        return next(self.lines)
+
+    def likelihood(self, text):
+        return -len(text)
+
+
+def use_script(monkeypatch):
+    """Stand in for loading a real model."""
+    from mide import chat
+
+    def load(self, name, label=None):
+        self.model = label or name
+        self.new_backend = ChatScript
+        self.reset()
+    monkeypatch.setattr(chat.ChatSession, "load", load)

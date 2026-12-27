@@ -9,10 +9,10 @@ from mide.server import create_app
 
 @pytest.fixture
 def c(tmp_path):
-    return TestClient(create_app("scripted", tmp_path / "none", tmp_path))
+    return TestClient(create_app(tmp_path))
 
 
-POSTS = ["/api/runs", "/api/control", "/api/check", "/api/chat/load", "/api/chat/send", "/api/chat/decide", "/api/chat/stop", "/api/chat/new", "/api/chat/document", "/api/chat/clean"]
+POSTS = ["/api/check", "/api/chat/load", "/api/chat/send", "/api/chat/decide", "/api/chat/stop", "/api/chat/new", "/api/chat/document", "/api/chat/clean"]
 
 
 @pytest.mark.parametrize("path", POSTS)

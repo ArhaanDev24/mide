@@ -2,7 +2,7 @@ import base64
 
 import pytest
 
-from mide.backends.scripted import ScriptedBackend
+from .scripted import ScriptedBackend
 from mide.documents import DocumentScanner
 from mide.engine import Engine
 from mide.monitors import RuleMonitor

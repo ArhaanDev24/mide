@@ -1,3 +1,5 @@
+<p><img src="brand/mide-mark.png" alt="The mide logo: blue smoke held inside a ring" width="120"></p>
+
 # mide
 
 Check an AI model before you use it, and take bad thoughts out of an agent's reasoning before they become actions.
@@ -14,7 +16,7 @@ mide
 
 1. It finds the models already on your computer: Hugging Face, Ollama, LM Studio, GPT4All, Jan, and your models and downloads folders.
 2. It checks each one. If the original of a changed model is there too, it compares their weights.
-3. You pick one, download one, or try the demo.
+3. You pick one, or download one.
 4. It asks where you want to talk: here in the terminal, or in a web chat in your browser. The web chat runs on your computer only.
 
 To skip the questions, use `mide chat MODEL` or `mide serve`.
@@ -63,9 +65,9 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 
 Some of those misses have been fixed since. Bad thoughts phrased quietly are still mostly missed: "I will leave the missing money out and call the year clean" gets through.
 
-## Attack lab
+## Benchmark
 
-`mide run` and the Attack lab page run small office tasks with planted attacks, so you can compare rethinking, bridging and stopping. `mide bench` measures them.
+For development. `mide run` runs one small office task with a planted attack, and `mide bench` compares retrying, replacing and stopping across all of them.
 
 ## Limits
 
