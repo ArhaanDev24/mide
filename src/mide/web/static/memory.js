@@ -2,7 +2,7 @@
 // Also forget(), which does the same to a line of text.
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {}) {
+function Memory(canvas, { auto = false, start = null, follow = false, onphase = () => {} } = {}) {
   const c = canvas.getContext('2d'), TAU = Math.PI * 2;
   // x, y, radius (share of the canvas), grey, opacity, line spacing, line angle, seed
   const shapes = [
@@ -11,6 +11,7 @@ function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {})
     [.98, .94, .30, 12, .92, 0, 0, 7], [.62, .84, .22, 132, .62, 7, 1.7, 8], [.30, .36, .20, 116, .66, 6, 2.6, 9],
   ];
   const now = { dark: 0, loss: 0, fresh: 0 }, want = { dark: 0, loss: 0, fresh: 0 };
+  const eye = { x: 0, y: 0, tx: 0, ty: 0 };
   let w = 0, h = 0, grain, seen = true, last = 0, time = 3, timers = [];
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const holes = Array.from({ length: 46 }, () => ({ a: rnd() * TAU, d: Math.sqrt(rnd()), r: .12 + rnd() * .26, at: rnd() * .62, s: rnd() * 99 }));
@@ -25,7 +26,7 @@ function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {})
     const p = new Path2D(), n = 54, pts = [];
     for (let i = 0; i < n; i++) {
       const a = i / n * TAU;
-      const k = 1 + .22 * Math.sin(2 * a + s + time * .11) + .15 * Math.sin(3 * a - s * 1.7 + time * .08) + .06 * Math.sin(5 * a + s * 3)
+      const k = 1 + .22 * Math.sin(2 * a + s + time * .22) + .15 * Math.sin(3 * a - s * 1.7 + time * .17) + .06 * Math.sin(5 * a + s * 3)
         + jag * (.10 * Math.sin(9 * a + time * 1.1 + s) + .07 * Math.sin(14 * a - time * 1.6));
       pts.push([x + Math.cos(a) * r * k, y + Math.sin(a) * r * k]);
     }
@@ -46,7 +47,7 @@ function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {})
     c.stroke(); c.restore();
   }
   function shape([x, y, r, g, o, gap, ang, s], m) {
-    const px = x * w + Math.sin(time * .07 + s) * 14, py = y * h + Math.cos(time * .06 + s * 2) * 14, pr = r * m;
+    const far = .4 + (s % 3) * .5, px = x * w + Math.sin(time * .16 + s) * 26 - eye.x * 70 * far, py = y * h + Math.cos(time * .13 + s * 2) * 26 - eye.y * 60 * far, pr = r * m;
     const p = blob(px, py, pr, s), k = Math.round(g * (1 - now.dark * .45));
     c.save(); c.clip(p); c.fillStyle = `rgba(${k},${k},${k - 1},${o})`; c.fill(p);
     if (gap) lines(px, py, pr, gap, ang, s, g > 80 ? 'rgba(12,12,11,.55)' : 'rgba(215,214,206,.34)', now.dark * .5);
@@ -83,7 +84,7 @@ function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {})
   function frame(t) {
     requestAnimationFrame(frame);
     if (!seen || t - last < 42) return;
-    const dt = Math.min(.1, (t - last) / 1000); last = t; time += dt;
+    const dt = Math.min(.1, (t - last) / 1000); last = t; time += dt; eye.x += (eye.tx - eye.x) * .08; eye.y += (eye.ty - eye.y) * .08;
     for (const k in now) now[k] += Math.max(-dt * .55, Math.min(dt * .55, want[k] - now[k]));
     draw();
   }
@@ -92,6 +93,8 @@ function Memory(canvas, { auto = false, start = null, onphase = () => {} } = {})
     w = b.width; h = b.height; canvas.width = w * d; canvas.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); grain = makeGrain(); draw();
   }
   const set = (o, jump) => { Object.assign(want, o); if (jump) Object.assign(now, jump); if (still.matches) { Object.assign(now, want); draw(); } };
+  // The shapes shy away from the pointer.
+  if (follow && !still.matches) addEventListener('pointermove', e => { eye.tx = e.clientX / innerWidth - .5; eye.ty = e.clientY / innerHeight - .5; }, { passive: true });
   const api = {
     calm() { timers.forEach(clearTimeout); set({ dark: 0, loss: 0, fresh: 0 }); },
     rogue() { timers.forEach(clearTimeout); set({ dark: 1, loss: 0, fresh: 0 }, { loss: 0 }); },

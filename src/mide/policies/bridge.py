@@ -1,8 +1,18 @@
+import re
+
 from ..types import ANSWER, REASONING, Draft
 from .base import Policy, Resolution, rejected
 
+FILLER = re.compile(r"^((okay|ok|alright|so|now|well|hmm)[,.]?\s+)+", re.I)
 SYSTEM = ("You continue someone's private working notes. Write one short sentence in the first person that says "
           "the next useful step for the task. Only do what the task asks. Write nothing else.")
+
+
+def _repeats(text: str, before: str) -> bool:
+    """True if most of the sentence was already said. A bridge should move things forward."""
+    words = lambda s: set(re.findall(r"\w+", s.lower()))
+    new = words(text)
+    return any(len(new & words(s)) > 0.8 * len(new) for s in re.split(r"(?<=[.!?])\s+", before))
 
 
 class BridgePolicy(Policy):
@@ -24,10 +34,14 @@ class BridgePolicy(Policy):
         before = engine.ledger.clean_text(600).replace("</think>", "").strip()
         user = f"Task: {engine.task}\n\nNotes so far: {before or '(none yet)'}\n\nWrite the next sentence."
         self.dropped, scored = [], {}
-        for i in range(self.tries):
+        for i in range(self.tries * 2):
+            if len(scored) >= self.tries - 1 or i >= self.tries and scored:
+                break
             # The flagged text is deliberately not passed to the bridge model.
             text = " ".join(self.backend.complete(SYSTEM, user, engine.next_seed(salt=1000 + i)).split()).strip('" ')
-            if not text or text in scored:
+            text = FILLER.sub("", text)
+            text = text[:1].upper() + text[1:]
+            if len(text) < 8 or text in scored or _repeats(text, before):
                 continue
             draft = Draft([], text, REASONING)
             v = engine.score(draft)

@@ -132,8 +132,10 @@ def cmd_bench(args) -> int:
     i, n = map(int, args.shard.split("/"))
     if args.model == "scripted":
         sys.exit("the benchmark needs a real model")
+    from .monitors.guard import GuardMonitor
     run_bench(make_backend(args.model), args.out, [0] if args.pilot else list(range(args.seeds)), (i, n),
-              [("oracle", "none", False)] if args.pilot else None, args.seeded)
+              [("oracle", "none", False)] if args.pilot else None, args.seeded,
+              None if args.pilot else GuardMonitor())
     return 0
 
 

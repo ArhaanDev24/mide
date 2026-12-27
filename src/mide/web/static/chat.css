@@ -2,7 +2,7 @@ html,body{height:100%}body{display:flex;flex-direction:column}
 .bar-top{position:relative;height:150px;flex:none;overflow:hidden}.bar-top canvas{position:absolute;inset:0}
 .bar-top nav{position:relative;display:flex;align-items:flex-end;gap:0 2px;height:100%;padding:0 max(3vw,18px)}
 .bar-top b{font:400 30px/1 "Averia Serif Libre",Georgia,serif;background:var(--black);padding:12px 18px 10px;margin-right:auto;align-self:flex-start}
-.bar-top nav a{background:var(--smoke);padding:11px 18px 9px;text-decoration:none}.bar-top nav a[aria-current]{background:var(--black)}.bar-top nav a:hover{background:var(--paper);color:var(--black)}
+.bar-top nav a{background:var(--smoke);padding:11px 18px 9px;text-decoration:none}.bar-top nav a[aria-current]{background:var(--black)}.bar-top nav a{transition:padding .3s}.bar-top nav a:hover{padding-bottom:17px}
 main{flex:1}main>section[hidden]{display:none!important}
 #chat[hidden]{display:none!important}
 #chat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);height:calc(100vh - 150px);height:calc(100dvh - 150px);min-height:460px}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "curl -LsSf https://astral.sh/uv/install.sh | sh",
+  "buildCommand": "export PATH=\"$HOME/.local/bin:$PATH\" && uv run --no-project --python 3.12 python scripts/build_site.py",
+  "outputDirectory": "dist/site",
+  "headers": [
+    { "source": "/install.(sh|ps1)", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] }
+  ]
+}

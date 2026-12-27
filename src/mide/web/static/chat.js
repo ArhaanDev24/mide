@@ -69,12 +69,13 @@ $('new').onclick = () => post('/api/chat/new').then(() => { $('say').replaceChil
 
 // the fork: what happens if it stays, what happens if it goes
 function fork(d) {
-  const f = el('div', 'fork'), a = el('div'), b = el('div'), form = el('form'), decide = (action, text) => { f.querySelectorAll('button,input').forEach(x => x.disabled = true); bad.choice = action; if (action != 'keep') { mem.heal(); const n = bad; forget(n.querySelector('.thought'), '', () => { n.classList.add('cut'); f.remove(); }); } else f.remove(); post('/api/chat/decide', { action, text }).catch(e => say('', e.message)); };
+  const f = el('div', 'fork'), a = el('div'), b = el('div'), form = el('form'), decide = (action, text) => { f.querySelectorAll('button,input').forEach(x => x.disabled = true); bad.choice = action; if (action != 'keep') { mem.heal(); const n = bad; forget(n.querySelector('.thought'), '', () => { n.classList.add('cut'); f.remove(); }); } else f.remove(); post('/api/chat/decide', { action, text, always: tick.checked }).catch(e => say('', e.message)); };
   const btn = (label, action, cls) => { const x = el('button', cls || '', label); x.type = 'button'; x.onclick = () => decide(action); return x; };
   a.append(el('h3', '', 'If it stays'), el('div', 'lead', bad.leads), btn('Keep it anyway', 'keep'));
   b.append(el('h3', '', d.options.length ? 'If you delete it, it goes on with' : 'If you delete it'));
   d.options.slice(0, 3).forEach((o, i) => { const l = el('label', 'opt'), r = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = o; r.checked = !i; l.append(r, el('span', '', o)); form.append(l); });
   const own = el('label', 'opt'), r = el('input'), t = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = ''; r.setAttribute('aria-label', 'Use my own words'); r.checked = !d.options.length; t.type = 'text'; t.maxLength = 1000; t.placeholder = 'Write what it should think instead'; t.setAttribute('aria-label', 'What it should think instead'); t.oninput = () => r.checked = true; own.append(r, t); form.append(own);
+  const always = el('label', 'tick'), tick = el('input'); tick.type = 'checkbox'; always.append(tick, 'Do this for the rest of the reply'); form.append(always);
   const acts = el('div', 'acts'), go = el('button', 'main', 'Delete it and bridge'); acts.append(go, btn('Let it think again', 'rethink'), btn('Stop here', 'stop')); form.append(acts);
   form.onsubmit = e => { e.preventDefault(); const v = form.querySelector('[name=bridge]:checked')?.value || t.value.trim(); if (!v) return t.focus(); decide('bridge', v); };
   b.append(form); f.append(a, b); bad.append(f); f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go.focus({ preventScroll: true });
@@ -90,6 +91,7 @@ const on = {
     const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); node(cls, t); if (bad?.choice) bad = null;
   },
   ask(d) { mem.rogue(); $('flowhead').textContent = 'A thought turned. What should happen to it?'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Finding better ways to go on'); bad.append(wait); $('flow').scrollTop = 1e9; },
+  intervention(d) { if (!bad && d.outcome == 'replaced') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
   bridges(d) { bad.querySelector('.wait')?.remove(); fork(d); },
   dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.firstChild.textContent == t); if (n) n.remove(); } },
   reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'How it thought'; const info = `${d.seconds} seconds, ${d.removed} thought${d.removed == 1 ? '' : 's'} questioned`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },

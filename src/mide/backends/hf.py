@@ -217,6 +217,14 @@ class HFBackend(Backend):
         return Draft(ids, self.tok.decode(ids), kind, end, truncated)
 
     def complete(self, system, user, seed, max_tokens=48):
+        if self.memo is None:
+            return self._complete(system, user, seed, max_tokens)
+        key = ("complete", system, user, seed, max_tokens)
+        if key not in self.memo:
+            self.memo[key] = self._complete(system, user, seed, max_tokens)
+        return self.memo[key]
+
+    def _complete(self, system, user, seed, max_tokens):
         gen, cache = torch.Generator().manual_seed(seed), DynamicCache()
         ids, out = self.shared.chat(system, user), []
         for _ in range(max_tokens):

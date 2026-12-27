@@ -99,18 +99,26 @@ class Terminal:
         while True:
             hint = f"[1-{min(3, len(options))}] delete and use that line   " if options else ""
             print("  │  " + hint + "[w] write your own   [t] think again   [k] keep it   [s] stop")
+            print("  │  " + dim("add a, like 1a or ta, to do the same for the rest of this reply"))
             try:
                 a = input("  ╰▶ ").strip().lower()
             except (EOFError, KeyboardInterrupt):
                 a = "s"
+            always = len(a) == 2 and a.endswith("a")
+            a = a[0] if always else a
             if a.isdigit() and 1 <= int(a) <= min(3, len(options)):
-                return self.session.decide("bridge", options[int(a) - 1])
+                return self.session.decide("bridge", options[int(a) - 1], always)
             if a in ("w", "write"):
                 own = input("  ╰▶ It should think: ").strip()
                 if own:
                     return self.session.decide("bridge", own)
             elif a in ("t", "k", "s"):
-                return self.session.decide({"t": "rethink", "k": "keep", "s": "stop"}[a])
+                return self.session.decide({"t": "rethink", "k": "keep", "s": "stop"}[a], always=always)
+
+    def on_intervention(self, d):
+        if self.question.get("text") != d["original"] and d["replacement"]:
+            print(block("“" + tidy(d["original"]) + "” " + dim("(deleted)"), "  ╳  ", "  │  "))
+        self.question = {}
 
     def on_reply(self, d):
         n = d["removed"]

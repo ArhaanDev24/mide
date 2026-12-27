@@ -167,9 +167,9 @@ class ChatSession:
                                 "checking": round(r.monitor_seconds, 1), "removed": r.interventions,
                                 "audit": str(audit.path), "head": audit.head})
 
-    def decide(self, action: str, text: str | None = None) -> None:
+    def decide(self, action: str, text: str | None = None, always: bool = False) -> None:
         if hasattr(self.policy, "decide"):
-            self.policy.decide(action, text)
+            self.policy.decide(action, text, always)
 
     def stop(self) -> None:
         if self.engine:

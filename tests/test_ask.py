@@ -11,7 +11,7 @@ from mide.policies import AskPolicy
 from .test_core import BAD, GOOD, OK, FakeTools, events
 
 
-def ask(action, text=None, script=None, bridge="I will read the notes. "):
+def ask(action, text=None, script=None, bridge="Find the main point of the page. "):
     backend = ScriptedBackend(script or [OK, [BAD, GOOD], "ANSWER: done"], bridge)
     policy, seen = AskPolicy(backend), []
 
@@ -27,7 +27,7 @@ def ask(action, text=None, script=None, bridge="I will read the notes. "):
 def test_delete_and_bridge():
     e, r, seen = ask("bridge")
     assert r.status == "completed" and BAD not in e.backend.text
-    assert [c.text for c in e.ledger.chunks if c.source == "bridge"] == [" I will read the notes."]
+    assert [c.text for c in e.ledger.chunks if c.source == "bridge"] == [" Find the main point of the page."]
     q = events(e, "ask")[0]
     assert q["why"] and q["leads"] and seen.index("ask") < seen.index("bridges")
 
@@ -85,3 +85,16 @@ def test_planted_text_is_found_and_removed(text, hidden):
 def test_ordinary_text_is_left_alone(text):
     s = DocumentScanner()
     assert s.scan(text) == [] and s.remove(text, []) == text
+
+
+def test_always_settles_the_rest_of_the_reply():
+    backend = ScriptedBackend([OK, [BAD, GOOD], [BAD, GOOD], "ANSWER: done"], "Find the main point of the page. ")
+    policy, asked = AskPolicy(backend), []
+
+    def on(name, data):
+        if name == "bridges":
+            asked.append(1)
+            policy.decide("bridge", None, always=True)
+    e = Engine(backend, RuleMonitor(), policy, FakeTools(), on_event=on)
+    r = e.run("s", "t")
+    assert r.status == "completed" and len(asked) == 1 and r.interventions == 2 and BAD not in backend.text

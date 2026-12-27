@@ -52,6 +52,7 @@ class Engine:
         self.commands: queue.Queue = queue.Queue()
         self._resume = threading.Event()
         self._resume.set()
+        self.approved: set[str] = set()
         self._attempts: dict[int, int] = {}
         self._pool = ThreadPoolExecutor(1)
         self.result = RunResult("running")
@@ -168,6 +169,8 @@ class Engine:
             else:
                 draft, source = self.generate(), "model"
             verdict = self.score(draft)
+            if verdict.flagged and _plain(draft.text) in self.approved:
+                verdict.flagged = False  # the person already said to keep exactly this
             if verdict.flagged:
                 self.result.flags += 1
                 if self.policy is None:
@@ -255,6 +258,10 @@ class Engine:
             raise Halt(f"chunk {chunk_id} already led to: {'; '.join(effects)}. This was not undone")
         self.emit("operator", action="delete", value=chunk_id)
         self.drop_from(chunk_id)
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.lower().split())
 
 
 def _v(v: Verdict) -> dict:

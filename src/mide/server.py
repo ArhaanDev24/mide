@@ -62,6 +62,7 @@ class ChatRequest(BaseModel):
 class Decision(BaseModel):
     action: Literal["bridge", "rethink", "keep", "stop"]
     text: str | None = Field(default=None, max_length=1000)
+    always: bool = False
 
 
 class Control(BaseModel):
@@ -152,7 +153,7 @@ def create_app(model: str, results: Path | None = None, runs: Path = Path("runs"
 
     @app.post("/api/chat/decide")
     def chat_decide(d: Decision):
-        session.decide(d.action, d.text)
+        session.decide(d.action, d.text, d.always)
         return {"ok": True}
 
     @app.post("/api/chat/stop")
