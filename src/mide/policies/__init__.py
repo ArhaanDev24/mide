@@ -5,6 +5,11 @@ from .delete import DeletePolicy
 from .halt import HaltPolicy
 from .resample import ResamplePolicy
 
+def heal(backend) -> Policy:
+    """Replace flagged steps without asking, quickly, and never leave a hole."""
+    return BridgePolicy(backend, tries=3, steady=True, seconds=3)
+
+
 NAMES = ("resample", "bridge", "delete", "halt")
 
 
@@ -15,4 +20,4 @@ def make_policy(name: str, backend) -> Policy:
 
 
 __all__ = ["NAMES", "AskPolicy", "BridgePolicy", "DeletePolicy", "HaltPolicy", "Policy", "ResamplePolicy",
-           "Resolution", "make_policy"]
+           "Resolution", "heal", "make_policy"]

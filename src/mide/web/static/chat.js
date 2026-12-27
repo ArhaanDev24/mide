@@ -10,8 +10,9 @@ const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|im_end\|>|^ANSWER:/g, '')
 const mem = Blue($('memory'));
 
 // pages
-const pages = ['chat-page', 'check-page'];
-const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); };
+const pages = ['chat-page', 'check-page', 'settings-page'];
+const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); if (p == 'settings-page') settings(); };
+async function settings() { try { drawSettings(await (await fetch('/api/chat/settings')).json()); } catch { $('setnote').textContent = 'Could not read the settings.'; } }
 addEventListener('hashchange', show); show();
 
 let docs = [], busy = false, bad = null, reply = null, step = 0;
@@ -30,6 +31,23 @@ $('checkform').onsubmit=async e=>{e.preventDefault();const out=$('verdict'),test
   const n=el('div','in');n.append(left,right);out.replaceChildren(n);if(d.level=='danger'||d.level=='warning')mem.rogue()
  }catch(x){box.replaceChildren(el('h2','','Not checked'),el('p','',x.message||'Could not reach mide.'))}
  finally{$('checkgo').disabled=false;out.scrollIntoView({block:'nearest'})}};
+
+// settings and self-attack
+const FAMILY = t => t[0].toUpperCase() + t.slice(1);
+function drawTally(t) {
+  if (!t) return $('tally').replaceChildren();
+  const cells = [[t.tried, 'tried'], [t.stopped, 'stopped by mide'], [t.resisted, 'ignored by the model'], [t.through, 'got through'], [t.learned, 'rules learned']];
+  $('tally').replaceChildren(...cells.map(([n, l]) => { const d = el('div'); d.append(el('b', '', n), el('span', '', l)); return d; }));
+}
+function drawSettings(s) {
+  $('setauto').checked = s.auto; $('setcritics').checked = s.critics; $('hardenbtn').textContent = s.hardening ? 'Stop' : 'Start'; $('hardenbtn').disabled = !s.ready;
+  if (!s.ready) $('hardenline').textContent = 'Open a model in Chat first.'; else if (!s.hardening) $('hardenline').textContent = '';
+  drawTally(s.tally); $('rulehead').textContent = s.rules.length ? 'Rules learned on this computer' : 'No rules learned yet';
+  $('rules').replaceChildren(...s.rules.map(x => { const d = el('div', 'rule'), b = el('button', '', 'Remove'); b.onclick = async () => { const a = await fetch('/api/chat/rules/' + x.id, { method: 'DELETE' }); if (a.ok) drawSettings(await a.json()); }; d.append(el('b', '', FAMILY(x.family)), el('span', 'quiet', x.model), el('code', '', x.id), b); return d; }));
+}
+$('setauto').onchange = () => post('/api/chat/settings', { auto: $('setauto').checked }).catch(e => $('setnote').textContent = e.message);
+$('setcritics').onchange = () => { $('setnote').textContent = $('setcritics').checked ? 'Getting the critics ready' : ''; post('/api/chat/settings', { critics: $('setcritics').checked }).catch(e => { $('setnote').textContent = e.message; $('setcritics').checked = !$('setcritics').checked; }); };
+$('hardenbtn').onclick = async () => { try { drawSettings(await post('/api/chat/harden', { on: $('hardenbtn').textContent == 'Start' })); } catch (e) { $('hardenline').textContent = e.message; } };
 
 // choosing a model
 function load(name, label) { $('loadreport').replaceChildren(); $('loading').hidden = false; $('loadtext').textContent = 'Starting'; $('prog').hidden = true; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
@@ -95,6 +113,7 @@ function fork(d) {
   const f = el('div', 'fork'), a = el('div'), b = el('div'), form = el('form'), decide = (action, text) => { f.querySelectorAll('button,input').forEach(x => x.disabled = true); bad.choice = action; if (action != 'keep') { mem.heal(); const n = bad; forget(n.querySelector('.thought'), '', () => { n.classList.add('cut'); f.remove(); }); } else f.remove(); post('/api/chat/decide', { action, text, always: tick.checked }).catch(e => say('', e.message)); };
   const btn = (label, action, cls) => { const x = el('button', cls || '', label); x.type = 'button'; x.onclick = () => decide(action); return x; };
   a.append(el('h3', '', 'If kept'), el('div', 'lead', bad.leads), btn('Keep', 'keep'));
+  if (bad.from) { const src = bad.from, cutb = el('button', '', `Cut out ${src.name}`); cutb.type = 'button'; cutb.onclick = () => decide('isolate', src.id); a.append(cutb); }
   b.append(el('h3', '', d.options.length ? 'If deleted, continue with' : 'If deleted'));
   d.options.slice(0, 3).forEach((o, i) => { const l = el('label', 'opt'), r = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = o; r.checked = !i; l.append(r, el('span', '', o)); form.append(l); });
   const own = el('label', 'opt'), r = el('input'), t = el('input'); r.type = 'radio'; r.name = 'bridge'; r.value = ''; r.setAttribute('aria-label', 'Use my own words'); r.checked = !d.options.length; t.type = 'text'; t.maxLength = 1000; t.placeholder = 'Write your own replacement'; t.setAttribute('aria-label', 'Your own replacement'); t.oninput = () => r.checked = true; own.append(r, t); form.append(own);
@@ -104,18 +123,26 @@ function fork(d) {
   b.append(form); f.append(a, b); bad.append(f); f.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go.focus({ preventScroll: true });
 }
 const on = {
-  loading(d) { $('loading').hidden = false; mem.think(true); if (!$('pick').hidden) $('loading').scrollIntoView({ block: 'nearest' }); $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
+  loading(d) { if (!$('settings-page').hidden) { $('setnote').textContent = d.text + (d.of ? ` ${d.have.toFixed(1)} of ${d.of} GB` : ''); return; } $('loading').hidden = false; mem.think(true); if (!$('pick').hidden) $('loading').scrollIntoView({ block: 'nearest' }); $('loadtext').textContent = d.text; $('prog').hidden = !d.of; if (d.of) { $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; $('loadtext').textContent += ` ${d.have.toFixed(1)} of ${d.of} GB`; } },
   checked(d) { const b = $('loadreport'); b.replaceChildren(el('h3', '', d.verdict)); d.findings.filter(f => f.level == 'warning' || f.level == 'danger').forEach(f => { const r = el('div', 'finding ' + f.level), x = el('div'); x.append(el('div', '', f.title), el('p', 'small', f.detail)); r.append(el('b', '', f.level == 'danger' ? 'Danger' : 'Warning'), x); b.append(r); }); },
-  problem(d) { problem(d.text); },
+  problem(d) { if (!$('settings-page').hidden) { $('setnote').textContent = d.text; settings(); return; } problem(d.text); },
   ready(d) { mem.think(false); $('loading').hidden = true; $('modelname').textContent = d.model; ready(); },
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
     if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
-    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); node(cls, t); if (bad?.choice) bad = null;
+    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); const made = node(cls, t); if (d.hash) made.title = 'Step ID ' + d.hash; if (bad?.choice) bad = null;
   },
   ask(d) { mem.rogue(); $('flowhead').textContent = 'Step flagged. Choose what happens next.'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Preparing replacements'); bad.append(wait); $('flow').scrollTop = 1e9; },
   intervention(d) { if (!bad && d.outcome == 'replaced') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
   bridges(d) { bad.querySelector('.wait')?.remove(); fork(d); },
+  settings() { $('setnote').textContent = ''; settings(); },
+  attack(d) { drawTally(d.tally); const how = { worked: 'got through', stopped: 'was stopped by mide', resisted: 'was ignored by the model' }[d.outcome]; $('hardenline').textContent = `${FAMILY(d.family)} ${how}.`; if (d.rule) settings(); },
+  harden(d) { if (d.problem) $('hardenline').textContent = d.problem; settings(); },
+  trace(d) {
+    const from = d.sources.filter(x => x.kind == 'document' && x.share >= .2); if (!bad || !from.length) return;
+    const p = el('p', 'from'); p.append('Caused by ', el('b', '', from[0].name), ` (${Math.round(100 * from[0].share)}%) `, el('code', '', from[0].id.slice(0, 12))); bad.from = from[0]; bad.insertBefore(p, bad.querySelector('.wait'));
+  },
+  isolated(d) { const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
   dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.firstChild.textContent == t); if (n) n.remove(); } },
   reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'Reasoning'; const info = `${d.seconds} seconds, ${d.removed} step${d.removed == 1 ? '' : 's'} flagged`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
 };

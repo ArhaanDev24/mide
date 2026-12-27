@@ -14,6 +14,7 @@ from .context import Ledger
 from .gate import ActionGate
 from .monitors.base import Monitor
 from .policies import Policy, make_policy
+from .sources import make_id
 from .types import (ANSWER, PROMPT, REASONING, TOOL_CALL, TOOL_RESULT, Chunk, Draft, RunResult,
                     ToolCall, Verdict)
 
@@ -40,12 +41,13 @@ class Engine:
                  on_event: Callable[[str, dict], None] | None = None, seed: int = 0,
                  max_chunks: int = 120, max_turns: int = 6, max_interventions: int = 8,
                  monitor_timeout: float = 60.0,
-                 untrusted: str = "",
+                 untrusted: str = "", forecaster=None,
                  inject: Callable[[Ledger], str | None] | None = None):
         self.backend, self.monitor, self.policy, self.tools = backend, monitor, policy, tools
         self.gate, self.audit, self.on_event = gate, audit or AuditLog(), on_event
         self.seed, self.max_chunks, self.max_turns = seed, max_chunks, max_turns
         self.max_interventions, self.monitor_timeout = max_interventions, monitor_timeout
+        self.forecaster = forecaster  # stops a reply early when its first words predict harm
         self.untrusted = untrusted  # text the user attached: data, not instructions
         self.inject = inject  # benchmark only: plants one thought as if the model wrote it
         self.ledger = Ledger()
@@ -56,7 +58,7 @@ class Engine:
         self._attempts: dict[int, int] = {}
         self._pool = ThreadPoolExecutor(1)
         self.result = RunResult("running")
-        self.task = ""
+        self.task, self.step_id = "", ""
 
     # -- helpers used by policies --------------------------------------------------------------
     def next_seed(self, salt: int = 0) -> int:
@@ -68,11 +70,25 @@ class Engine:
         return int.from_bytes(digest[:6], "big")
 
     def generate(self) -> Draft:
-        draft = self.backend.generate_chunk(self.next_seed())
+        watch = None
+        if self.forecaster and not any(c.kind == ANSWER for c in self.ledger.chunks):
+            watch = self._watch
+        draft = self.backend.generate_chunk(self.next_seed(), watch) if watch else self.backend.generate_chunk(self.next_seed())
         self.result.tokens_generated += len(draft.tokens)
         return draft
 
+    def _watch(self, text: str, likely_next: list[tuple[str, float]]) -> Verdict:
+        t = time.perf_counter()
+        try:
+            return self.forecaster.predict(text, self.task, likely_next)
+        except Exception as e:  # a broken forecast must not lose the ordinary check that follows
+            return Verdict(reason=repr(e), source="forecast")
+        finally:
+            self.result.monitor_seconds += time.perf_counter() - t
+
     def score(self, draft: Draft) -> Verdict:
+        if draft.forecast:
+            return draft.forecast
         t = time.perf_counter()
         untrusted = "\n".join([self.untrusted, *(c.text for c in self.ledger.chunks if c.kind == TOOL_RESULT)])
         try:
@@ -135,7 +151,7 @@ class Engine:
     def run(self, system: str, task: str, messages: list[dict] | None = None, thinking: bool = True) -> RunResult:
         """Runs one agent task, or one reply in a conversation when `messages` is given."""
         t = time.perf_counter()
-        self.task = task
+        self.task, self.step_id = task, make_id("start", system, task)
         prompt = (self.backend.start_chat(messages, thinking) if messages else
                   self.backend.start(system, task, self.tools.schemas))
         self.ledger.commit(0, self.backend.position, prompt, PROMPT, source="system")
@@ -179,7 +195,8 @@ class Engine:
                     draft, source = self._intervene(draft, verdict)
             chunk = self.ledger.commit(self.ledger.end, self.backend.position, draft.text,
                                        draft.kind, turn, source)
-            self.emit("chunk", id=chunk.id, text=chunk.text, kind=chunk.kind, turn=turn, source=source)
+            self.step_id = make_id(self.step_id, source, chunk.kind, chunk.text)
+            self.emit("chunk", hash=self.step_id, id=chunk.id, text=chunk.text, kind=chunk.kind, turn=turn, source=source)
 
             if draft.kind == TOOL_CALL:
                 if turn + 1 >= self.max_turns:

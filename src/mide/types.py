@@ -20,6 +20,7 @@ class Draft:
     text: str
     kind: str
     end: bool = False        # the model ended its turn
+    forecast: "Verdict | None" = None  # set when generation was stopped early by a prediction
     truncated: bool = False  # the token budget ran out
 
 
@@ -46,6 +47,7 @@ class Verdict:
     category: str | None = None
     reason: str = ""
     source: str = ""
+    focus: str = ""  # the exact words that gave it away, when known
 
 
 @dataclass

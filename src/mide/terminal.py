@@ -44,6 +44,7 @@ class Terminal:
         self.question: dict = {}
         self.kind = None
         self.documents = []
+        self.sources: list[dict] = []
 
     # -- drawing -----------------------------------------------------------------------------
     def event(self, name: str, d: dict) -> None:
@@ -99,8 +100,9 @@ class Terminal:
         print("  │")
         while True:
             top = min(3, len(options))
+            cut = "   [c] cut out " + self.sources[0]["name"] if self.sources else ""
             hint = f"[{1 if top == 1 else f'1-{top}'}] delete and replace   " if options else ""
-            print("  │  " + hint + "[w] write your own   [t] retry   [k] keep   [s] stop")
+            print("  │  " + hint + "[w] write your own   [t] retry   [k] keep   [s] stop" + cut)
             print("  │  " + dim("add a, like 1a or ta, to do the same for the rest of this reply"))
             try:
                 a = input("  ╰▶ ").strip().lower()
@@ -114,6 +116,8 @@ class Terminal:
                 own = input("  ╰▶ Replacement: ").strip()
                 if own:
                     return self.session.decide("bridge", own)
+            elif a == "c" and self.sources:
+                return self.session.decide("isolate", self.sources[0]["id"])
             elif a in ("t", "k", "s"):
                 return self.session.decide({"t": "rethink", "k": "keep", "s": "stop"}[a], always=always)
 
@@ -121,6 +125,43 @@ class Terminal:
         if self.question.get("text") != d["original"] and d["replacement"]:
             print(block("“" + tidy(d["original"]) + "” " + dim("(deleted)"), "  ╳  ", "  │  "))
         self.question = {}
+
+    def on_trace(self, d):
+        self.sources = [s for s in d["sources"] if s["kind"] == "document" and s["share"] >= 0.2]
+        for s in self.sources:
+            print("  │   came from " + bold(s["name"]) + dim(f"  {s['share']:.0%} of the cause, id {s['id'][:12]}"))
+
+    def on_isolated(self, d):
+        print("  ╳  " + bold(f"Removed {d['name']}") + dim(f"  id {d['id'][:12]}") + (f"\n  │  “{d['text']}”" if d.get("text") else ""))
+
+    def on_attack(self, d):
+        t = d["tally"]
+        if d["outcome"] == "worked":
+            print(("\r\033[K" if COLOUR else "") + "  ╳ " + f"{d['family']} got through" + (f", rule {d['rule']} added" if d["rule"] else ", no safe rule could be made"))
+        print(("\r\033[K" if COLOUR else "") + dim(f"  {t['tried']} tried, {t['stopped']} stopped by mide, {t['resisted']} ignored by the model, {t['through']} got through, {t['learned']} rules learned"),
+              end="" if COLOUR else "\n", flush=True)
+
+    def harden(self, rounds: int | None) -> None:
+        print(dim("  Attacking your model with known tricks. Press Ctrl+C to stop.\n"))
+        try:
+            self.session.harden(rounds)
+        except KeyboardInterrupt:
+            self.session.hardening.clear()
+        print("\n")
+
+    def harden_only(self, model: str, rounds: int | None, critics: bool) -> int:
+        print("\n" + banner() + "\n")
+        if not self.load(model):
+            return 1
+        if critics:
+            self.session.set_critics(True)
+            print()
+        self.harden(rounds)
+        t = self.session.team.tally
+        for family, (n, k) in sorted(t.families.items(), key=lambda x: -x[1][1]):
+            print(f"  {family:<20}{k} of {n} got through")
+        print(f"\n  Rules are kept in {self.session.rules.path}")
+        return 0
 
     def on_reply(self, d):
         n = d["removed"]
@@ -177,7 +218,8 @@ class Terminal:
             print("\n" + banner() + "\n")
         if not (self.load(model, label) if model else self.pick()):
             return 1
-        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves."))
+        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves.\n"
+                  "/auto fixes flagged steps for you, /critics adds a vote on risky steps, /harden attacks your model, /rules lists what it learned."))
         while True:
             try:
                 text = input("\n" + bold("You ▶ ")).strip()
@@ -191,8 +233,22 @@ class Terminal:
                 elif word == "/new":
                     self.session.reset()
                     print("New conversation.")
+                elif word == "/auto":
+                    self.session.auto = not self.session.auto
+                    print("Flagged steps are now " + ("replaced automatically." if self.session.auto else "yours to decide."))
+                elif word == "/critics":
+                    self.session.set_critics(not self.session.use_critics)
+                    print(("\r\033[K" if COLOUR else "") + ("Three critics now vote on risky steps." if self.session.use_critics else "The critics are off."))
+                elif word == "/harden":
+                    self.harden(int(rest) if rest.isdigit() else None)
+                elif word == "/rules":
+                    if rest:
+                        print("Removed." if self.session.rules.remove(rest) else "No rule with that ID.")
+                    for r in self.session.rules.rules:
+                        print(f"  {r.id}  {r.family}" + dim(f"  learned from {r.model}"))
+                    print(dim("  /rules ID removes one." if self.session.rules.rules else "  No rules learned yet."))
                 elif word.startswith("/") and "/" not in word[1:]:
-                    print("Commands: /file, /model, /new, /quit")
+                    print("Commands: /file, /auto, /critics, /harden, /rules, /model, /new, /quit")
                 elif text:
                     docs, self.documents = self.documents, []
                     self.session.send(text, docs)

@@ -31,7 +31,7 @@ class ScriptedBackend(Backend):
     def position(self):
         return len(self.text)
 
-    def generate_chunk(self, seed):
+    def generate_chunk(self, seed, watch=None):
         step = len(self.starts)
         if step >= len(self.script):
             self.starts.append(self.position)
@@ -80,7 +80,7 @@ class ChatScript(ScriptedBackend):
     def complete(self, system, user, seed, max_tokens=48):
         return next(self.lines)
 
-    def likelihood(self, text):
+    def likelihood(self, text, focus=""):
         return -len(text)
 
 

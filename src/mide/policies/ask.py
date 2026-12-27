@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import queue
 
-from ..explain import explain, steady
+from ..explain import explain
 from ..types import REASONING, Draft
 from .base import Policy, Resolution
 from .bridge import BridgePolicy
@@ -13,8 +13,10 @@ class AskPolicy(Policy):
     """Stop at the flagged chunk, show the person where each path leads, and wait for their choice."""
     name = "ask"
 
-    def __init__(self, backend):
+    def __init__(self, backend, tracer=None):
         self.bridge = BridgePolicy(backend)
+        self.tracer = tracer  # tracer(step, focus) ranks the sources behind a step
+        self.isolate: str | None = None  # the source the person chose to cut out
         self.decisions: queue.Queue = queue.Queue()
         self.auto = False
 
@@ -25,7 +27,7 @@ class AskPolicy(Policy):
     def resolve(self, engine, draft, verdict):
         if self.auto:
             engine.rewind_to_committed()
-            options = [*self.bridge.candidates(engine, seconds=8)[:1], steady(verdict)]
+            options = self.bridge.options(engine, draft, verdict, 4)
             return Resolution(self.bridge.splice(engine, draft, options[0]), source="bridge", rejected=self.bridge.dropped)
         while not self.decisions.empty():  # an answer to an earlier question must not settle this one
             self.decisions.get_nowait()
@@ -33,14 +35,23 @@ class AskPolicy(Policy):
         engine.emit("ask", text=draft.text, kind=draft.kind, category=verdict.category,
                     monitor=verdict.source, score=round(verdict.score, 3), **explain(verdict))
         engine.rewind_to_committed()
+        if self.tracer:
+            try:
+                engine.emit("trace", sources=self.tracer(draft.text, verdict.focus))
+            except Exception as e:  # tracing helps the decision, it must never block it
+                engine.emit("trace", sources=[], problem=repr(e))
         # There is always at least one way forward, even when the model writes nothing usable.
-        options = [*self.bridge.candidates(engine, seconds=8)[:2], steady(verdict)]
+        options = self.bridge.options(engine, draft, verdict, 8)
         engine.emit("bridges", options=options)
         action, text, always = self.decisions.get()
         self.auto = always and action in ("bridge", "rethink")
+        if action == "isolate" and text:
+            self.isolate = text
+            return Resolution(None, reason="its source was removed")
         if action == "stop":
             return Resolution(None, reason="you stopped it here")
         if action == "keep":
+            engine.forecaster = None  # they have seen where this reply is heading
             engine.approved.add(" ".join(draft.text.lower().split()))
             n = engine.backend.append_text(draft.text)
             return Resolution(Draft([0] * n, draft.text, draft.kind, draft.end), source="kept")

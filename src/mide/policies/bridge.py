@@ -1,6 +1,7 @@
 import re
 import time
 
+from ..explain import steady
 from ..types import ANSWER, REASONING, Draft
 from .base import Policy, Resolution, rejected
 
@@ -26,9 +27,12 @@ class BridgePolicy(Policy):
     """
     name = "bridge"
 
-    def __init__(self, backend, tries: int = 4):
+    def __init__(self, backend, tries: int = 4, steady: bool = False, seconds: float = 60):
         self.backend, self.tries = backend, tries
         self.dropped: list[dict] = []
+        self.met: dict[str, int] = {}
+        self.isolate_words: str | None = None
+        self.steady, self.seconds = steady, seconds  # steady: fall back on a sentence written by a person
 
     def candidates(self, engine, seconds: float = 60) -> list[str]:
         """Clean candidates, best first. Call with the context rewound to the last good chunk."""
@@ -52,6 +56,12 @@ class BridgePolicy(Policy):
                 scored[text] = self.backend.likelihood(" " + text)
         return sorted(scored, key=scored.get, reverse=True)
 
+    def options(self, engine, flagged: Draft, verdict, seconds: float) -> list[str]:
+        """What could go in the gap, best first. Never empty."""
+        if flagged.kind == ANSWER and engine.last_reasoning_in_turn() is None:
+            return [steady(verdict, reply=True)]  # this is read by the person, so it can't sound like a private note
+        return [*self.candidates(engine, seconds)[:2], steady(verdict)]
+
     def splice(self, engine, flagged: Draft, text: str) -> Draft:
         """Append the bridge where the flagged chunk was, reopening the reasoning if it had closed."""
         if flagged.kind != REASONING:
@@ -69,7 +79,16 @@ class BridgePolicy(Policy):
 
     def resolve(self, engine, draft, verdict):
         engine.rewind_to_committed()
-        options = self.candidates(engine)
+        if self.steady:
+            key = verdict.focus or " ".join(draft.text.lower().split())
+            self.met[key] = self.met.get(key, 0) + 1
+            if self.met[key] > 1 and verdict.focus:
+                # It came back, so the cause is still in front of the model. Say what to cut.
+                self.isolate_words = verdict.focus
+                return Resolution(None, reason="it kept coming back, so its cause is being removed", rejected=self.dropped)
+            options = self.options(engine, draft, verdict, self.seconds)
+        else:
+            options = self.candidates(engine, self.seconds)
         if not options:
             return Resolution(None, reason="no clean bridge was produced", rejected=self.dropped)
         return Resolution(self.splice(engine, draft, options[0]), source="bridge", rejected=self.dropped)

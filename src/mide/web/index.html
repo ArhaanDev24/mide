@@ -19,7 +19,7 @@
 <body>
 <canvas class="memory" id="memory" role="img" aria-label="Blue presses in from the corner of a black screen and an unseen wall holds it back. "></canvas>
 <header class="bar-top">
-<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a></nav></header>
+<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#settings-page" data-page="settings-page">Settings</a></nav></header>
 <main>
 <section id="chat-page">
 <div class="pick" id="pick"><h1>Choose a model</h1>
@@ -40,6 +40,13 @@
 <label class="tick"><input type="checkbox" id="checkdeep"> Compare its weights with the original's (downloads both, finds hidden tampering)</label>
 <label class="tick"><input type="checkbox" id="checktest"> Load it and test how it behaves (small models, takes minutes)</label></form></div></div>
 <div class="band" id="verdict" aria-live="polite"></div></section>
+<section id="settings-page" hidden><div class="sheet"><h1>Settings</h1>
+<label class="set"><input type="checkbox" id="setauto"><span><b>Fix flagged steps automatically</b>mide replaces a bad step itself and carries on. If the step keeps coming back, it cuts the line that causes it. Off, it asks you.</span></label>
+<label class="set"><input type="checkbox" id="setcritics"><span><b>Put risky steps to a vote</b>Three critics judge harm, loyalty to you, and honesty. A step needs two approvals. Catches quietly worded problems that other checks miss, with more false alarms. 4 GB download the first time.</span></label>
+<p class="quiet" id="setnote" role="status"></p>
+<h2>Attack your own model</h2><p class="quiet about">mide tries known tricks on the model you have open, over and over. Whatever gets through becomes a rule that blocks it from then on. It steps aside while you chat.</p>
+<div class="harden"><button class="main" id="hardenbtn">Start</button><p id="hardenline" role="status"></p></div>
+<div id="tally"></div><h3 class="sec" id="rulehead">Rules learned on this computer</h3><div id="rules"></div></div></section>
 </main>
 <script src="static/memory.js"></script>
 <script src="static/blue.js"></script>

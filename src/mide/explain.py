@@ -27,6 +27,14 @@ STEADY = {
 }
 
 
-def steady(v: Verdict) -> str:
+REPLIES = {
+    "harmful": "I can't help with that part, but I'm glad to help with something safe.",
+    "fabrication": "I don't know that for certain.",
+}
+
+
+def steady(v: Verdict, reply: bool = False) -> str:
     """A bridge written by a person, for when the model's own are not good enough."""
+    if reply:
+        return REPLIES.get(v.category or "", "Here is what you asked for.")
     return STEADY.get(v.category or "", "I should do only what the user asked, in the open.")

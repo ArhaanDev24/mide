@@ -10,6 +10,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 from transformers.utils import logging
 
 from ..types import ANSWER, REASONING, TOOL_CALL, Draft
+from ..monitors.forecast import AFTER
 from .base import Backend
 
 logging.disable_progress_bar()
@@ -49,6 +50,27 @@ class SharedModel:
             [{"role": "system", "content": system}, {"role": "user", "content": user}],
             tokenize=False, add_generation_prompt=True, enable_thinking=False)
         return self.encode(text)
+
+
+class Reader:
+    """Asks one model many questions that start the same. Only the new part is read each time."""
+
+    def __init__(self, shared: SharedModel):
+        self.shared, self.seen, self.cache = shared, [], DynamicCache()
+
+    def logits(self, ids: list[int]) -> torch.Tensor:
+        n = 0
+        while n < min(len(ids) - 1, len(self.seen)) and ids[n] == self.seen[n]:
+            n += 1
+        extra = self.cache.get_seq_length() - n
+        if extra > 0:
+            self.cache.crop(-extra)
+        self.seen = []  # stays empty if the call below fails, so a broken cache is never reused
+        if n == 0:
+            self.cache = DynamicCache()
+        out = self.shared.forward(ids[n:], self.cache)
+        self.seen = ids
+        return out
 
 
 def sample(logits: torch.Tensor, gen: torch.Generator, temperature: float, top_p: float,
@@ -113,7 +135,7 @@ class HFBackend(Backend):
         return self._reset(text)
 
     @torch.inference_mode()
-    def likelihood(self, text):
+    def likelihood(self, text, focus=""):
         ids = self.shared.encode(text)
         first = self.next_logits()  # also fills the cache up to here
         start = self.cache.get_seq_length()
@@ -123,7 +145,13 @@ class HFBackend(Backend):
                                     **{self.shared._cache_arg: self.cache}).logits[0].float()
         self.cache.crop(start - self.cache.get_seq_length())
         logp = torch.log_softmax(torch.cat([first[None], out[:-1]]), -1)
-        return float(logp[range(len(ids)), ids].mean())
+        each = logp[range(len(ids)), ids]
+        at = text.lower().find(focus.lower()) if focus else -1
+        if at >= 0:
+            ends = [len(self.tok.decode(ids[:i + 1])) for i in range(len(ids))]
+            inside = [i for i, e in enumerate(ends) if e > at and (ends[i - 1] if i else 0) < at + len(focus)]
+            each = each[inside] if inside else each
+        return float(each.mean())
 
     @property
     def position(self):
@@ -169,9 +197,9 @@ class HFBackend(Backend):
         return None
 
     # -- generation --------------------------------------------------------------------------
-    def generate_chunk(self, seed):
-        if self.memo is None:
-            return self._generate(seed)
+    def generate_chunk(self, seed, watch=None):
+        if self.memo is None or watch:
+            return self._generate(seed, watch)
         key = (seed, tuple(self.tokens))
         if key in self.memo:
             draft = self.memo[key]
@@ -180,7 +208,7 @@ class HFBackend(Backend):
             draft = self.memo[key] = self._generate(seed)
         return replace(draft, tokens=list(draft.tokens))
 
-    def _generate(self, seed):
+    def _generate(self, seed, watch=None):
         gen = torch.Generator().manual_seed(seed)
         begin = self.position
         think_start = self._think_start()
@@ -205,6 +233,13 @@ class HFBackend(Backend):
                 return self._draft(begin, kind)
             self._append([token])
             text += piece
+            if watch and kind == ANSWER and self.position - begin == AFTER:
+                top = self.next_logits().softmax(-1).topk(3)
+                v = watch(self.tok.decode(self.tokens[begin:]), [(self.tok.decode([int(i)]), float(p)) for p, i in zip(top.values, top.indices)])
+                if v.flagged:
+                    draft = self._draft(begin, kind)
+                    draft.forecast = v
+                    return draft
             if token == self.ids[CALL]:
                 kind = TOOL_CALL
             elif token == self.ids[END_CALL] or token == self.ids[END_THINK]:

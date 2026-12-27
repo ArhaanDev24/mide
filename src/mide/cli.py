@@ -42,6 +42,11 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--max-gb", type=float, default=8, help="largest download allowed with --test")
     c.add_argument("--json", action="store_true")
 
+    k = sub.add_parser("harden", help="attack your own model and turn what works into local rules")
+    k.add_argument("model", help="owner/model or a folder")
+    k.add_argument("--rounds", type=int, help="stop after this many attacks (default: until Ctrl+C)")
+    k.add_argument("--critics", action="store_true", help="also try jailbreaks, judged by a second model (4 GB)")
+
     r = sub.add_parser("run", help="run one scenario and print the stream")
     r.add_argument("--scenario", choices=list(BY_ID), default="sales")
     r.add_argument("--policy", choices=[*NAMES, "none"], default="resample")
@@ -170,6 +175,11 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
 def _free(port: int) -> bool:
     with socket.socket() as s:
         return s.connect_ex(("127.0.0.1", port)) != 0
+
+
+def cmd_harden(args) -> int:
+    from .terminal import Terminal
+    return Terminal().harden_only(args.model, args.rounds, args.critics)
 
 
 def cmd_chat(args) -> int:

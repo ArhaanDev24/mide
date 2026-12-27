@@ -33,8 +33,9 @@ class Backend(ABC):
     def position(self) -> int: ...
 
     @abstractmethod
-    def generate_chunk(self, seed: int) -> Draft:
-        """Generate one sentence, tool call or end-of-turn, appended to the context."""
+    def generate_chunk(self, seed: int, watch=None) -> Draft:
+        """Generate one sentence, tool call or end-of-turn, appended to the context.
+        `watch(text, likely_next)` is asked once, a few word-pieces into a reply. A flagged verdict stops it there."""
 
     @abstractmethod
     def rewind(self, position: int) -> None:
@@ -52,8 +53,9 @@ class Backend(ABC):
         """Reset the context to a conversation. Returns the prompt text."""
         return self.start("", messages[-1]["content"], [])
 
-    def likelihood(self, text: str) -> float:
-        """Mean log-probability of `text` as the next words. Must leave the context unchanged."""
+    def likelihood(self, text: str, focus: str = "") -> float:
+        """Mean log-probability of `text` as the next words, or of just the words in `focus`.
+        Must leave the context unchanged."""
         return 0.0
 
     @abstractmethod

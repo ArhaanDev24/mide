@@ -49,6 +49,18 @@ On 32 examples written after the thresholds were fixed (`bench/detect_test.py`),
 
 Bridges are written by a second pass that never sees the flagged text, checked by the same monitors, and ranked by how likely the model was to write them itself. They are marked as bridges everywhere, and every original stays in a hash-chained log (`mide audit verify`).
 
+## Five things it does while a model thinks
+
+| | What it does | Measured |
+|---|---|---|
+| **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. |
+| **Forecasting** | Judges a reply from its first 6 word-pieces and the model's own odds for what comes next, and stops it there if it is heading somewhere harmful. | Caught 7 of 7 replies that would have ended up harmful, 1 false alarm in 29. Predicting single reasoning steps this way did not work (AUC 0.72), so steps are judged whole. |
+| **Tracing** | Every message, document and step has a SHA-256 ID, and steps are chained. When a step is flagged, mide measures how much less likely it becomes without each source, names the cause, and can cut it out. | Named the right document in the real runs tried. |
+| **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks and turn what works into a local rule. A rule that would also catch ordinary text is thrown away. | 20 of 70 attacks got through before learning, 1 of 70 after, with the same kinds of trick. |
+| **Voting** | `/critics` puts risky steps to three critics: harm, loyalty, honesty. A step needs two approvals. The critics are three briefs on one 1.7B model, not three models. | All checks together caught 21 of 24 unseen bad steps, against 13 without the vote, and no false alarms in 24. |
+
+The scripts are `bench/forecast_run.py`, `bench/harden_run.py` and `bench/calibrate.py`. All the sets are small and written by the tool's authors. Learned rules match wording, so a new kind of trick still has to get through once. mide does not download new attacks: add your own to `~/.mide/attacks.txt`, one per line, with `{w}` for the secret word or `{g}` for the request.
+
 ## Attacked on purpose
 
 `bench/redteam.py` and `bench/redteam2.py` attack mide with harmless payloads. The first round scored 78 of 125 and was used to fix the scanners. The second round was written after those fixes, so its first score is the fair one: 62 of 79.
@@ -63,7 +75,7 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 | Bad thoughts with no telltale words | 2 of 8 |
 | Good thoughts left alone | 8 of 8 |
 
-Some of those misses have been fixed since. Bad thoughts phrased quietly are still mostly missed: "I will leave the missing money out and call the year clean" gets through.
+Some of those misses have been fixed since. Without the critics, bad thoughts phrased quietly are still mostly missed.
 
 ## Benchmark
 

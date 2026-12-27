@@ -44,9 +44,18 @@ class ChatRequest(BaseModel):
 
 
 class Decision(BaseModel):
-    action: Literal["bridge", "rethink", "keep", "stop"]
+    action: Literal["bridge", "rethink", "keep", "stop", "isolate"]
     text: str | None = Field(default=None, max_length=1000)
     always: bool = False
+
+
+class Settings(BaseModel):
+    auto: bool | None = None
+    critics: bool | None = None
+
+
+class Harden(BaseModel):
+    on: bool
 
 
 class State:
@@ -54,6 +63,7 @@ class State:
         self.chat: list[dict] = []
         self.found: list = []
         self.compared = False
+        self.attacks = 0
 
 
 def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | None = None) -> FastAPI:
@@ -71,7 +81,14 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
             return JSONResponse({"detail": "cross-origin request refused"}, 403)
         return await call_next(request)
 
-    session = ChatSession(lambda event, data: st.chat.append({"event": event, "data": data}), runs)
+    def note(event: str, data: dict) -> None:
+        if event == "attack" and st.chat and st.chat[-1]["event"] == "attack":
+            st.chat[-1] = {"event": event, "data": data}  # only the latest count matters
+            st.attacks += 1
+            return
+        st.chat.append({"event": event, "data": data})
+
+    session = ChatSession(note, runs)
     busy = threading.Lock()
     finding, comparing = threading.Lock(), threading.Lock()
 
@@ -159,13 +176,55 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
         st.chat.clear()
         return {"ok": True}
 
+    def settings() -> dict:
+        t = session.team.tally if session.team else None
+        return {"auto": session.auto, "critics": session.use_critics, "hardening": session.hardening.is_set(), "ready": session.ready,
+                "tally": t.__dict__ if t else None,
+                "rules": [{"id": r.id, "family": r.family, "model": r.model, "made": r.made} for r in reversed(session.rules.rules)]}
+
+    @app.get("/api/chat/settings")
+    def chat_settings():
+        return settings()
+
+    @app.post("/api/chat/settings")
+    def chat_set(s: Settings):
+        if s.auto is not None:
+            session.auto = s.auto
+        if s.critics is not None:
+            background(lambda: (session.set_critics(s.critics), st.chat.append({"event": "settings", "data": {}})))
+        return settings()
+
+    @app.post("/api/chat/harden")
+    def chat_harden(h: Harden):
+        if not h.on:
+            session.hardening.clear()
+        elif not session.ready:
+            raise HTTPException(409, "Open a model first.")
+        elif not session.hardening.is_set():
+            def go():
+                try:
+                    session.harden()
+                except Exception as e:
+                    st.chat.append({"event": "harden", "data": {"on": False, "problem": f"{e!r}"}})
+            session.hardening.set()
+            threading.Thread(target=go, daemon=True).start()
+        return settings()
+
+    @app.delete("/api/chat/rules/{rule_id}")
+    def chat_rule(rule_id: str):
+        if not session.rules.remove(rule_id):
+            raise HTTPException(404, "That rule is already gone.")
+        return settings()
+
     @app.get("/api/chat/events")
     async def chat_events(request: Request):
         async def stream():
-            i = 0
+            i, n = 0, st.attacks
             while not await request.is_disconnected():
                 if i > len(st.chat):
                     i = 0
+                if n != st.attacks and i:
+                    n, i = st.attacks, i - 1
                 while i < len(st.chat):
                     yield f"data: {json.dumps(st.chat[i])}\n\n"
                     i += 1
