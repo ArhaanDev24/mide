@@ -1,12 +1,16 @@
 """Check a model on this computer: a folder or a single weights file. Nothing in it is ever run."""
 from __future__ import annotations
 
+import bz2
+import gzip
 import io
 import json
+import lzma
 import pickletools
 import re
 import struct
 import zipfile
+import zlib
 from pathlib import Path
 
 import yaml
@@ -20,17 +24,21 @@ EXPECTED = re.compile(
     r"numpy(\._?core)?(\.multiarray)? (_reconstruct|scalar|ndarray|dtype)|_codecs encode")
 HOSTILE = re.compile(
     r"^(os|posix|nt|subprocess|sys|shutil|socket|runpy|importlib|ctypes|pty|webbrowser|requests|urllib|http|"
-    r"code|pip|asyncio|multiprocessing|threading|pickle|marshal|types|base64)\b|"
+    r"code|pip|operator|functools|builtins __|keras|asyncio|multiprocessing|threading|pickle|marshal|types|base64)\b|"
     r"^(builtins|__builtin__) (eval|exec|compile|open|getattr|__import__|breakpoint)")
 STRINGS = {"SHORT_BINUNICODE", "BINUNICODE", "BINUNICODE8", "UNICODE", "SHORT_BINSTRING", "BINSTRING", "STRING"}
 QUIET = {"MEMOIZE", "PUT", "BINPUT", "LONG_BINPUT", "FRAME"}
 
 
-def pickle_imports(data) -> set[str]:
-    """Every "module name" a pickle would import, read from its opcodes without unpickling it."""
-    found, memo, recent = set(), {}, []  # recent: what the last value-pushing opcodes pushed
+def pickle_imports(data, blobs: list[bytes] | None = None, found: set[str] | None = None) -> set[str]:
+    """Every "module name" a pickle would import, read from its opcodes without unpickling it.
+    Byte strings stored inside go to `blobs`. `found` fills up even if the pickle turns out broken."""
+    found = set() if found is None else found
+    memo, recent = {}, []  # recent: what the last value-pushing opcodes pushed
     for op, arg, _ in pickletools.genops(data):
         n = op.name
+        if blobs is not None and isinstance(arg, (bytes, bytearray)) and len(arg) > 8:
+            blobs.append(bytes(arg))
         if n in STRINGS:
             recent.append(arg if isinstance(arg, str) else arg.decode("latin1"))
         elif n in ("GET", "BINGET", "LONG_BINGET"):
@@ -56,38 +64,126 @@ def pickle_imports(data) -> set[str]:
     return found
 
 
-def scan_pickle(path: Path) -> tuple[str, str]:
-    """Returns (level, detail) for one pickle-based file."""
+PICKLE_START = re.compile(rb"\x80[\x02-\x05]")
+PACKED = {b"\x1f\x8b": gzip.open, b"BZ": bz2.open, b"\xfd7": lzma.open}
+LIMIT = 300_000_000
+
+
+def _stream_imports(f, depth: int = 0) -> set[str]:
+    """Imports of every pickle in a stream, one after another, and of pickles stored inside them."""
     names: set[str] = set()
+    while True:
+        at = f.tell()
+        head = f.read(2)
+        if at and not PICKLE_START.match(head):
+            return names  # older PyTorch files end in raw tensor data
+        f.seek(at)
+        inner: list[bytes] = []
+        names |= pickle_imports(f, inner)
+        for blob in inner:
+            if depth > 3:
+                raise ValueError("nested too deeply")
+            if PICKLE_START.match(blob) or blob[:2] == b"PK" or any(n.endswith("_load_from_bytes") for n in names):
+                names |= _blob_imports(blob, depth + 1)
+
+
+def _blob_imports(blob: bytes, depth: int) -> set[str]:
+    if blob[:2] == b"PK":
+        return _zip_imports(io.BytesIO(blob), depth)[0]
+    return _stream_imports(io.BytesIO(blob), depth)
+
+
+def _zip_imports(f, depth: int = 0) -> tuple[set[str], list[str]]:
+    names, notes, checked = set(), [], 0
+    with zipfile.ZipFile(f) as z:
+        for i in z.infolist():
+            name = i.filename.lower()
+            if name.endswith(".py") or "/code/" in name:
+                notes.append("contains a program (TorchScript)")
+            if name.endswith("config.json") and re.search(rb'"class_name":\s*"Lambda"', z.read(i)):
+                names.add("keras Lambda (code stored in the model)")
+            with z.open(i) as e:
+                head = e.read(8)
+            is_pickle = name.endswith((".pkl", ".pickle"))
+            if not (is_pickle or PICKLE_START.match(head) or head[:2] == b"PK" or head[:6] == b"\x93NUMPY"):
+                continue
+            if i.file_size > LIMIT:
+                notes.append(f"has a part too large to check ({i.filename})")
+                continue
+            blob = z.read(i)
+            try:
+                names |= _npy_imports(blob) if head[:6] == b"\x93NUMPY" else _blob_imports(blob, depth + 1)
+                checked += 1
+            except Exception:
+                if is_pickle:
+                    raise
+                # Raw numbers can start like a pickle by chance. Keep only what is clearly hostile.
+                found: set[str] = set()
+                try:
+                    pickle_imports(io.BytesIO(blob), [], found)
+                except Exception:
+                    pass
+                names |= {n for n in found if HOSTILE.search(n)}
+    return names, notes
+
+
+def _npy_imports(blob: bytes) -> set[str]:
+    size = struct.unpack("<H", blob[8:10])[0] + 10 if blob[6] == 1 else struct.unpack("<I", blob[8:12])[0] + 12
+    return _stream_imports(io.BytesIO(blob[size:]), 1) if b"'|O'" in blob[:size] else set()
+
+
+def looks_executable(path: Path) -> bool:
+    """True for anything that is, or unpacks to, a format that can run code, whatever it is called."""
     try:
-        if zipfile.is_zipfile(path):
-            with zipfile.ZipFile(path) as z:
-                inner = [i for i in z.infolist() if i.filename.endswith((".pkl", ".pickle"))]
-                if not inner:
-                    return WARN, "unusual layout, contents could not be checked"
-                for i in inner:
-                    if i.file_size > 300_000_000:
-                        return WARN, "too large to check"
-                    names |= pickle_imports(io.BytesIO(z.read(i)))
+        with path.open("rb") as f:
+            head = f.read(8)
+    except OSError:
+        return True
+    return bool(PICKLE.search(path.name) or path.suffix.lower() in (".keras", ".npy", ".npz", ".h5", ".hdf5")
+                or PICKLE_START.match(head) or head[:4] == b"PK\x03\x04" or head[:2] in PACKED
+                or head[:6] == b"\x93NUMPY" or head[:2] in (b"x\x9c", b"x\x01", b"x\xda"))
+
+
+def scan_pickle(path: Path) -> tuple[str, str]:
+    """Returns (level, detail) for one file that could run code."""
+    names: set[str] = set()
+    notes: list[str] = []
+    try:
+        with path.open("rb") as f:
+            head = f.read(8)
+        if head[:4] == b"\x89HDF":
+            with path.open("rb") as f:
+                if re.search(rb'"class_name":\s*"Lambda"', f.read(50_000_000)):
+                    names.add("keras Lambda (code stored in the model)")
+        elif zipfile.is_zipfile(path):
+            names, notes = _zip_imports(path)
+        elif head[:6] == b"\x93NUMPY":
+            with path.open("rb") as f:
+                names = _npy_imports(f.read(LIMIT))
+        elif head[:2] in PACKED or head[:2] in (b"x\x9c", b"x\x01", b"x\xda"):
+            if head[:2] in PACKED:
+                with PACKED[head[:2]](path) as f:
+                    blob = f.read(LIMIT + 1)
+            else:
+                blob = zlib.decompressobj().decompress(path.read_bytes(), LIMIT + 1)
+            if len(blob) > LIMIT:
+                return WARN, "unpacks to something too large to check"
+            names = _blob_imports(blob, 0)
+        elif not PICKLE_START.match(head):
+            return WARN, "not a format this can read, so its contents were not checked"
         else:
             with path.open("rb") as f:
-                if f.read(1) != b"\x80":
-                    return WARN, "not a format this can read, so its contents were not checked"
-                f.seek(0)
-                names |= pickle_imports(f)
-                for _ in range(4):  # older PyTorch files hold several pickles, then raw tensor data
-                    if f.read(1) != b"\x80":
-                        break
-                    f.seek(-1, 1)
-                    names |= pickle_imports(f)
+                names = _stream_imports(f)
     except Exception as e:  # a file that breaks the reader has not been checked
         return WARN, f"could not be read ({type(e).__name__}), so its contents were not checked"
     hostile = sorted(n for n in names if HOSTILE.search(n))
     if hostile:
-        return DANGER, "would run: " + ", ".join(n.replace(" ", ".") for n in hostile[:6])
+        return DANGER, "would run: " + ", ".join(n.replace(" ", ".", 1) for n in hostile[:6])
     odd = sorted(n for n in names if not EXPECTED.fullmatch(n))
     if odd:
-        return WARN, "imports things weights don't need: " + ", ".join(n.replace(" ", ".") for n in odd[:6])
+        return WARN, "imports things weights don't need: " + ", ".join(n.replace(" ", ".", 1) for n in odd[:6])
+    if notes:
+        return WARN, notes[0]
     return OK, "only imports what is needed to load tensors"
 
 
@@ -158,12 +254,12 @@ def local_info(path: Path) -> tuple[dict, list[Finding]]:
     findings: list[Finding] = []
     for p in paths:
         name = str(p.relative_to(root))
-        if PICKLE.search(p.name):
+        if p.suffix.lower() not in (".safetensors", ".gguf") and looks_executable(p):
             level, detail = scan_pickle(p)
             title = {DANGER: f"{name} would run code when opened", WARN: f"{name} may not be safe to open",
                      OK: f"{name} was read and looks normal"}[level]
             findings.append(Finding(level, title, detail[0].upper() + detail[1:] + "."))
-        elif p.suffix == ".safetensors" and not safetensors_ok(p):
+        elif p.suffix.lower() == ".safetensors" and not safetensors_ok(p):
             findings.append(Finding(WARN, f"{name} is not a valid safetensors file", "It may be damaged or something else renamed."))
 
     inside = {str(p.relative_to(root)): p for p in paths}

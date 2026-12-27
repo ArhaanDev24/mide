@@ -206,7 +206,9 @@ def read_code(info: dict) -> list[Finding]:
 def is_local(text: str) -> bool:
     """Paths win when they look like paths or exist here; owner/model is otherwise a Hugging Face name."""
     text = text.strip()
-    return bool(text) and "://" not in text and (
+    if not text or len(text) > 1000 or "\0" in text:
+        return False
+    return "://" not in text and (
         text[0] in "./~\\" or re.match(r"[A-Za-z]:[\\/]", text) is not None or Path(text).exists())
 
 
