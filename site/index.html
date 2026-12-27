@@ -43,6 +43,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 .end{display:none}.ans{font-size:1.32em;line-height:1.2;letter-spacing:-.028em;font-weight:500;margin-top:16px}.again{display:none;margin-top:12px}
 .done .do{display:none}.done .again{display:inline-block}.done.replace .good,.done.keep .lost{display:block}.done.replace .bad{display:none}.replace:not(.done) .bad{filter:blur(8px);opacity:0!important}.lost .ans{color:#ffb4a6}
 
+/* five scenes, one at a time */
+.mind{height:820vh}.mind canvas{position:absolute;right:0;top:0;width:66%;height:100%}
+.tell{position:absolute;left:var(--g);bottom:11vh;width:min(31vw,460px);height:0}.tell>div{position:absolute;left:0;bottom:0;width:100%;opacity:0;filter:blur(7px);transition:opacity .8s ease,filter .8s ease}.tell>div.on{opacity:1;filter:none}
+.tell h2{font-size:clamp(34px,4.3vw,64px)}.tell p{font-size:19px;color:#c9c8c3;margin-top:20px}
+
 /* 56 edits */
 .edits{height:330vh}.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}.edits canvas{position:absolute;inset:0;width:100%;height:100%}
 .edits .pin>div{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:min(780px,88vw);padding:70px 40px;background:radial-gradient(closest-side,#060607 62%,#06060700)}.edits p{color:#c9c8c3;font-size:20px;margin:22px auto 0;max-width:25em}
@@ -64,9 +69,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;color:#8d8c88;font-size:15px;padding:26px var(--g) 34px}footer b{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;margin-right:auto}
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:18px;align-content:end;height:auto;min-height:100svh;padding-top:92vw;padding-bottom:34px}.think{top:calc(70px + 37vw);width:46vw;font-size:16px}.hero h1{white-space:normal}.flat{top:calc(70px + 37vw);width:66vw}.hero .side{justify-self:start}.hero .side>p{font-size:17px;margin-bottom:16px}
 .row,.row.two{grid-template-columns:minmax(0,1fr);gap:44px}.row .lead{position:static}.field{padding-block:16vh}.row.two{margin-top:14vh}.two img{order:1}
+.mind canvas{width:100%;height:62%}.tell{width:auto;right:var(--g);bottom:7vh}.tell p{font-size:17px;margin-top:12px}
 .finds .pin{grid-template-columns:minmax(0,1fr);align-items:start;padding-top:16vh}.finds .say{left:var(--g);right:auto;width:80vw;bottom:9vh}
 .art .a,.art .b,.art .c,.art .q1,.art .q2{width:auto;margin:0 var(--g) 11vh}.art .b{margin-left:18vw}.art .c{margin-right:24vw}.limits{grid-template-columns:minmax(0,1fr)}nav{gap:20px;padding-block:20px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.edits,.finds{height:auto}.finds li{color:#fff}.finds .say{display:none}.think span{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.edits,.finds,.mind{height:auto}.mind .pin{position:relative;height:auto;padding:12vh var(--g)}.mind canvas{display:none}.tell{position:static;width:auto;height:auto}.tell>div{position:static;opacity:1;filter:none;margin-bottom:8vh}.finds li{color:#fff}.finds .say{display:none}.think span{transition:none}}
 </style>
 </head>
 <body>
@@ -96,6 +102,14 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <div class="row two"><img src="art/terminal.png" width="1380" height="956" alt="mide in a terminal. It found five models on the computer. Four have no red flags. The fifth is marked: its refusals were cut out of the weights." loading="lazy"><div class="lead"><h3>Or stay in the terminal.</h3><p>mide finds the models you already have, checks each one, and asks where you want to talk.</p></div></div>
 </div></section>
 
+<section class="mind" id="mind"><div class="pin"><canvas id="stage" aria-hidden="true"></canvas><div class="tell">
+<div><h2>It heals the gap.</h2><p>Delete a bad step and mide writes a new one in its place, so the model never loses its thread. If the step returns, mide cuts out its cause.</p></div>
+<div><h2>It sees it coming.</h2><p>A few words into a reply, mide weighs where it is heading. If it ends somewhere harmful, it stops there.</p></div>
+<div><h2>It finds the source.</h2><p>Everything the model reads has an ID. When a step goes wrong, mide names the document behind it and cuts it out.</p></div>
+<div><h2>It attacks itself.</h2><p>mide tries known tricks on your own model. Whatever gets through becomes a rule that blocks it.</p></div>
+<div><h2>It asks for a vote.</h2><p>Three critics judge a risky step: harm, loyalty, honesty. Without two approvals, it does not go ahead.</p></div>
+</div></div></section>
+
 <section class="edits" id="edits"><div class="pin"><canvas id="cuts" role="img" aria-label="56 scattered strokes turn until they all point the same way."></canvas><div><h2>56 cuts.<br>One direction.</h2><p>A real model with its safety training cut out. Every cut points the same way, so mide sees it under any name.</p></div></div></section>
 
 <section class="finds" id="finds"><div class="pin"><ul><li>Code hidden in weights</li><li>Orders buried in documents</li><li>Secret trigger words</li><li>Safety training removed</li><li>Reasoning gone wrong</li></ul>
@@ -118,16 +132,17 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 
 <script src="pattern.js"></script>
 <script src="orb.js"></script>
+<script src="scenes.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],still=matchMedia('(prefers-reduced-motion: reduce)').matches,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),part=(p,a,b)=>clamp((p-a)/(b-a)),wait=t=>new Promise(r=>setTimeout(r,t));
-Pattern($('ground'));const depth={hero:1,product:1,edits:.0,finds:.9,art:.45,install:.9};
+Pattern($('ground'));const depth={hero:1,product:1,mind:.55,edits:.0,finds:.9,art:.45,install:.9};
 let orb=null;try{orb=Orb($('orb'))}catch(e){console.warn(e)}
 if(!orb){const i=new Image;i.src='art/mark.webp';i.alt='';i.className='flat';$('hero').prepend(i)} // no 3D here: show the still mark
 
 // where the sphere is during each part of the page: x, y, radius (shares of the screen), presence, turn
-const spots=[['hero',.5,.37,.265,1,0],['product',.86,.16,.13,0,.5],['edits',.5,.5,.2,0,.8],['finds',.80,.40,.24,.9,1.2],['art',.8,.5,.2,0,2.4],['install',.5,1.34,.66,.95,3.14]];
-const small=[['hero',.5,0,0,1,0],['product',.9,.16,.2,0,.7],['edits',.5,.5,.2,0,1.2],['finds',.70,.60,.36,.9,1.9],['art',.8,.5,.2,0,2.4],['install',.5,1.16,.72,1,3.14]];
+const spots=[['hero',.5,.37,.265,1,0],['product',.86,.16,.13,0,.5],['mind',.7,.5,.2,0,.7],['edits',.5,.5,.2,0,.8],['finds',.80,.40,.24,.9,1.2],['art',.8,.5,.2,0,2.4],['install',.5,1.34,.66,.95,3.14]];
+const small=[['hero',.5,0,0,1,0],['product',.9,.16,.2,0,.7],['mind',.5,.4,.2,0,1],['edits',.5,.5,.2,0,1.2],['finds',.70,.60,.36,.9,1.9],['art',.8,.5,.2,0,2.4],['install',.5,1.16,.72,1,3.14]];
 function place(){if(!orb)return;const W=innerWidth,H=innerHeight,phone=W<=860,y=scrollY,list=(phone?small:spots).map(s=>{const b=$(s[0]).getBoundingClientRect(),top=b.top+y;return{s,a:top,b:top+Math.max(0,b.height-H)}});
  const at=({s})=>{const[id,x,v,r,a,spin]=s;if(phone&&id=='hero')return{x:W*.5,y:70+W*.37-y,r:W*.33,a,spin};const R=phone?r*W:r*Math.min(H,W*.72);return{x:x*W,y:id=='hero'?v*H:v*H,r:R,a,spin}};
  let i=list.findIndex(l=>y<l.a);if(i<0)i=list.length;const A=at(list[Math.max(0,i-1)]);if(i<1||i>=list.length||y<=list[i-1].b)return orb.go(A);const B=at(list[i]),t=clamp((y-list[i-1].b)/Math.max(1,list[i].a-list[i-1].b)),k=t*t*(3-2*t),o={};for(const n in A)o[n]=A[n]+(B[n]-A[n])*k;orb.go(o)}
@@ -151,14 +166,23 @@ const cut=$('cuts'),c=cut.getContext('2d');let seed=5;const rnd=()=>(seed=seed*1
 function swing(p){const d=Math.min(devicePixelRatio||1,2),w=cut.clientWidth,h=cut.clientHeight;if(cut.width!=Math.round(w*d)||cut.height!=Math.round(h*d)){cut.width=Math.round(w*d);cut.height=Math.round(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.lineCap='round';const to=-.62,r=Math.min(w/8,h/7)*.62;
  for(const q of strokes){const e=part(p,.05+q.d,.55+q.d),k=e*e*(3-2*e),a=q.a+(to-q.a)*k,drift=(1-k)*Math.sin(p*9+q.w*9)*14,x=q.x*w+drift,y=q.y*h+(1-p)*40*(q.w-.5)*3,l=r*(q.l+(1.05-q.l)*k),mix=(m,n)=>Math.round(m+(n-m)*k);c.strokeStyle=`rgb(${mix(92,52)},${mix(92,86)},${mix(98,190)})`;c.lineWidth=2+5*k;c.beginPath();c.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);c.quadraticCurveTo(x+(1-k)*22,y-(1-k)*22,x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()}}
 
+// five scenes on one stage
+const stage=$('stage'),sg=stage.getContext('2d'),tells=all('.tell>div'),MS=Scenes.length;let mp=0,mshow=false,mseen=-1,mlast=0,mt=0;
+function act(t){requestAnimationFrame(act);if(!mshow||t-mlast<20)return;const dt=Math.min(.06,(t-mlast)/1000);mlast=t;mt+=dt;mp+=(mind-mp)*Math.min(1,dt*6);
+ const d=Math.min(devicePixelRatio||1,1.75),w=stage.clientWidth,h=stage.clientHeight;if(!w)return;if(stage.width!=Math.round(w*d)||stage.height!=Math.round(h*d)){stage.width=Math.round(w*d);stage.height=Math.round(h*d)}sg.setTransform(d,0,0,d,0,0);sg.clearRect(0,0,w,h);
+ const at=clamp(mp,0,.9999)*MS,i=Math.floor(at),k=at-i,first=i==0,last=i==MS-1,seen=Math.min(first?1:part(k,0,.10),last?1:1-part(k,.92,1));if(i!=mseen){mseen=i;tells.forEach((x,j)=>x.classList.toggle('on',j==i))}
+ sg.globalAlpha=1;stage.style.opacity=seen.toFixed(3);Scenes[i](sg,w,h,clamp((k-.06)/.80),mt)}
+let mind=0;
+
 // scrolling
 const items=all('.finds li'),says=all('.finds .say p'),drift=all('[data-drift]'),through=id=>{const b=$(id).getBoundingClientRect();return clamp(-b.top/Math.max(1,b.height-innerHeight))};let due=false,on=-1,seen=false;const goal={e:0},ease={e:-1};
 function glide(){for(const k in goal){const d=goal[k]-ease[k];if(ease[k]<0||still)ease[k]=goal[k];else if(Math.abs(d)>.0004)ease[k]+=d*.07;else continue;if(seen)swing(ease.e)}requestAnimationFrame(glide)}
 function roll(){due=false;const H=innerHeight;place();for(const k in depth){const b=$(k).getBoundingClientRect();if(b.top<=H*.5&&b.bottom>H*.5)$('ground').style.opacity=depth[k]}
  const e=$('edits').getBoundingClientRect();goal.e=still?1:through('edits');seen=e.top<H&&e.bottom>0;
+ const m=$('mind').getBoundingClientRect();mshow=!still&&m.top<H&&m.bottom>0;mind=through('mind');
  const f=$('finds').getBoundingClientRect();if(f.top<H&&f.bottom>0){const n=Math.min(4,Math.floor(through('finds')*5));if(n!=on){on=n;items.forEach((x,i)=>x.classList.toggle('on',i==n));says.forEach((x,i)=>x.classList.toggle('on',i==n));if(orb&&!still){orb.stir=.4;setTimeout(()=>orb.stir=0,1400)}}}
  if(!still)for(const x of drift){const b=x.parentElement.getBoundingClientRect();x.style.transform=`translate3d(0,${((b.top+b.height/2-H/2)*x.dataset.drift).toFixed(1)}px,0)`}}
-addEventListener('scroll',()=>{if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',roll);roll();swing(goal.e);glide();
+addEventListener('scroll',()=>{if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',roll);roll();swing(goal.e);glide();if(!still)requestAnimationFrame(act);
 
 // one line to install, for the computer in front of you
 const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://your-site.vercel.app/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};

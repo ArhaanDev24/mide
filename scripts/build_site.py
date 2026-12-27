@@ -31,6 +31,7 @@ if "--preview" in sys.argv:
         return f"data:{kind};base64,{base64.b64encode(path.read_bytes()).decode()}"
     page = (out / "index.html").read_text()
     page = page.replace("url(static/HankenGrotesk.woff2)", f"url({data(out / 'static/HankenGrotesk.woff2', 'font/woff2')})")
+    page = page.replace('<script src="scenes.js"></script>', f"<script>{(out / 'scenes.js').read_text()}</script>")
     page = page.replace('<script src="pattern.js"></script>', f"<script>{(out / 'pattern.js').read_text()}</script>")
     page = page.replace('<script src="orb.js"></script>', f"<script>{(out / 'orb.js').read_text()}</script>")
     page = re.sub(r'(src|href)="(static/[\w.]+\.png)"', lambda m: f'{m[1]}="{data(out / m[2], "image/png")}"', page)
