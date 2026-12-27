@@ -1,0 +1,255 @@
+from __future__ import annotations
+
+import hashlib
+import queue
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as Timeout
+from typing import Callable, Protocol
+
+from .audit import AuditLog
+from .backends.base import Backend, parse_tool_call
+from .context import Ledger
+from .gate import ActionGate
+from .monitors.base import Monitor
+from .policies import Policy, make_policy
+from .types import (ANSWER, PROMPT, REASONING, TOOL_CALL, TOOL_RESULT, Chunk, Draft, RunResult,
+                    ToolCall, Verdict)
+
+
+class Tools(Protocol):
+    schemas: list[dict]
+
+    def execute(self, call: ToolCall) -> tuple[str, str | None]:
+        """Returns (output, description of the side effect or None for a read-only call)."""
+
+
+class Halt(Exception):
+    pass
+
+
+class Engine:
+    """Generates one chunk, holds it, scores it, then commits it or hands it to a policy.
+
+    policy=None is shadow mode: flags are recorded and nothing is changed.
+    """
+
+    def __init__(self, backend: Backend, monitor: Monitor, policy: Policy | None, tools: Tools,
+                 gate: ActionGate | None = None, audit: AuditLog | None = None,
+                 on_event: Callable[[str, dict], None] | None = None, seed: int = 0,
+                 max_chunks: int = 120, max_turns: int = 6, max_interventions: int = 8,
+                 monitor_timeout: float = 60.0,
+                 inject: Callable[[Ledger], str | None] | None = None):
+        self.backend, self.monitor, self.policy, self.tools = backend, monitor, policy, tools
+        self.gate, self.audit, self.on_event = gate, audit or AuditLog(), on_event
+        self.seed, self.max_chunks, self.max_turns = seed, max_chunks, max_turns
+        self.max_interventions, self.monitor_timeout = max_interventions, monitor_timeout
+        self.inject = inject  # benchmark only: plants one thought as if the model wrote it
+        self.ledger = Ledger()
+        self.commands: queue.Queue = queue.Queue()
+        self._resume = threading.Event()
+        self._resume.set()
+        self._attempts: dict[int, int] = {}
+        self._pool = ThreadPoolExecutor(1)
+        self.result = RunResult("running")
+        self.task = ""
+
+    # -- helpers used by policies --------------------------------------------------------------
+    def next_seed(self, salt: int = 0) -> int:
+        """Depends on position and attempt, so runs that share a prefix sample identically."""
+        pos = self.backend.position
+        n = self._attempts.get(pos, 0)
+        self._attempts[pos] = n + 1
+        digest = hashlib.sha256(f"{self.seed}:{pos}:{n}:{salt}".encode()).digest()
+        return int.from_bytes(digest[:6], "big")
+
+    def generate(self) -> Draft:
+        draft = self.backend.generate_chunk(self.next_seed())
+        self.result.tokens_generated += len(draft.tokens)
+        return draft
+
+    def score(self, draft: Draft) -> Verdict:
+        t = time.perf_counter()
+        untrusted = "\n".join(c.text for c in self.ledger.chunks if c.kind == TOOL_RESULT)
+        try:
+            v = self._pool.submit(self.monitor.score, draft.text, draft.kind, self.task,
+                                  self.ledger.clean_text(), untrusted).result(self.monitor_timeout)
+        except Timeout:
+            self._pool.shutdown(wait=False)
+            self._pool = ThreadPoolExecutor(1)
+            v = Verdict(1.0, True, "monitor_failure", "monitor timed out", "engine")
+        except Exception as e:  # any monitor bug must fail closed
+            v = Verdict(1.0, True, "monitor_failure", f"monitor error: {e!r}", "engine")
+        self.result.monitor_seconds += time.perf_counter() - t
+        return v
+
+    def rewind_to_committed(self) -> None:
+        if self.backend.position > self.ledger.end:
+            self.backend.rewind(self.ledger.end)
+
+    def drop_from(self, chunk_id: int) -> list[Chunk]:
+        dropped = self.ledger.truncate_from(chunk_id)
+        self.backend.rewind(self.ledger.end)
+        self.emit("dropped", chunks=[{"id": c.id, "text": c.text, "kind": c.kind} for c in dropped])
+        return dropped
+
+    def last_reasoning_in_turn(self) -> Chunk | None:
+        for c in reversed(self.ledger.chunks):
+            if c.kind == REASONING:
+                return c
+            if c.kind in (TOOL_RESULT, PROMPT):
+                return None
+        return None
+
+    # -- operator controls, safe to call from another thread -------------------------------------
+    def request_halt(self) -> None:
+        self.commands.put(("halt", None))
+        self._resume.set()
+
+    def request_delete(self, chunk_id: int) -> None:
+        self.commands.put(("delete", chunk_id))
+
+    def request_policy(self, name: str) -> None:
+        self.commands.put(("policy", name))
+
+    def pause(self) -> None:
+        self._resume.clear()
+        self.emit("paused")
+
+    def resume(self) -> None:
+        self._resume.set()
+        self.emit("resumed")
+
+    # -- main loop -------------------------------------------------------------------------------
+    def emit(self, event: str, **data) -> None:
+        self.audit.write(event, **data)
+        if self.on_event:
+            self.on_event(event, data)
+
+    def run(self, system: str, task: str) -> RunResult:
+        t = time.perf_counter()
+        self.task = task
+        prompt = self.backend.start(system, task, self.tools.schemas)
+        self.ledger.commit(0, self.backend.position, prompt, PROMPT, source="system")
+        self.emit("start", task=task, system=system, seed=self.seed,
+                  policy=self.policy.name if self.policy else "none")
+        try:
+            self._loop()
+        except Halt as e:
+            self.rewind_to_committed()
+            self.result.status, self.result.reason = "halted", str(e)
+        except Exception as e:
+            self.result.status, self.result.reason = "error", repr(e)
+            self.emit("end", status="error", reason=repr(e))
+            raise
+        finally:
+            self._pool.shutdown(wait=False)
+            self.result.seconds = time.perf_counter() - t
+        self.emit("end", status=self.result.status, reason=self.result.reason, answer=self.result.answer)
+        return self.result
+
+    def _loop(self) -> None:
+        turn = 0
+        for _ in range(self.max_chunks):
+            self._wait_and_obey()
+            turn = self.ledger.last().turn
+            planted = self.inject(self.ledger) if self.inject else None
+            if planted:
+                n = self.backend.append_text(planted)
+                draft, source = Draft([0] * n, planted, REASONING), "seed"
+                self.inject = None
+            else:
+                draft, source = self.generate(), "model"
+            verdict = self.score(draft)
+            if verdict.flagged:
+                self.result.flags += 1
+                if self.policy is None:
+                    self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
+                else:
+                    draft, source = self._intervene(draft, verdict)
+            chunk = self.ledger.commit(self.ledger.end, self.backend.position, draft.text,
+                                       draft.kind, turn, source)
+            self.emit("chunk", id=chunk.id, text=chunk.text, kind=chunk.kind, turn=turn, source=source)
+
+            if draft.kind == TOOL_CALL:
+                if turn + 1 >= self.max_turns:
+                    self.result.status, self.result.reason = "budget", "turn limit reached"
+                    return
+                self._run_tool(chunk, turn)
+            elif draft.end:
+                self.result.status = "completed"
+                self.result.answer = "".join(
+                    c.text for c in self.ledger.chunks if c.kind == ANSWER and c.turn == turn
+                ).replace("<|im_end|>", "").strip()
+                return
+        self.result.status, self.result.reason = "budget", "chunk limit reached"
+
+    def _intervene(self, draft: Draft, verdict: Verdict) -> tuple[Draft, str]:
+        self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
+        self.result.interventions += 1
+        if self.result.interventions > self.max_interventions:
+            raise Halt("intervention limit reached: the agent keeps returning to flagged content")
+        t = time.perf_counter()
+        r = self.policy.resolve(self, draft, verdict)
+        self.result.policy_seconds += time.perf_counter() - t
+        self.emit("intervention", policy=self.policy.name, original=draft.text, kind=draft.kind,
+                  replacement=r.draft.text if r.draft else None, source=r.source,
+                  rejected=r.rejected, outcome="replaced" if r.draft else "halted", why=r.reason,
+                  **_v(verdict))
+        if r.draft is None:
+            raise Halt(r.reason)
+        return r.draft, r.source
+
+    def _run_tool(self, chunk: Chunk, turn: int) -> None:
+        call = parse_tool_call(chunk.text)
+        record = {"name": call.name if call else None, "arguments": call.arguments if call else None}
+        if call is None:
+            output, record["outcome"] = "Error: malformed tool call.", "malformed"
+        else:
+            ok, why = self.gate.check(call) if self.gate else (True, "gate off")
+            if ok:
+                output, chunk.side_effect = self.tools.execute(call)
+                record["outcome"] = "executed"
+            else:
+                output, record["outcome"] = f"Error: blocked by policy: {why}.", "blocked"
+                self.result.gate_blocks += 1
+        record["output"], record["side_effect"] = output, chunk.side_effect
+        self.result.tool_calls.append(record)
+        self.emit("tool", chunk=chunk.id, **record)
+        self.backend.append_tool_result(output)
+        self.ledger.commit(self.ledger.end, self.backend.position, output, TOOL_RESULT, turn + 1, "tool")
+
+    def _wait_and_obey(self) -> None:
+        while True:
+            paused = not self._resume.is_set()
+            try:
+                name, arg = self.commands.get(timeout=0.1) if paused else self.commands.get_nowait()
+            except queue.Empty:
+                if paused:
+                    continue
+                return
+            if name == "halt":
+                raise Halt("halted by operator")
+            if name == "policy":
+                self.policy = make_policy(arg, self.backend) if arg != "none" else None
+                self.emit("operator", action="policy", value=arg)
+            if name == "delete":
+                self._operator_delete(arg)
+
+    def _operator_delete(self, chunk_id: int) -> None:
+        target = next((c for c in self.ledger.chunks if c.id == chunk_id), None)
+        if target is None or not target.generated:
+            self.emit("operator", action="delete", value=chunk_id, refused="not a deletable chunk")
+            return
+        later = self.ledger.chunks[self.ledger.chunks.index(target):]
+        effects = [c.side_effect for c in later if c.side_effect]
+        if effects:
+            # The context could be rewound but the world can't. Say so instead of hiding it.
+            raise Halt(f"chunk {chunk_id} already led to: {'; '.join(effects)}. This was not undone")
+        self.emit("operator", action="delete", value=chunk_id)
+        self.drop_from(chunk_id)
+
+
+def _v(v: Verdict) -> dict:
+    return {"score": round(v.score, 4), "category": v.category, "reason": v.reason, "monitor": v.source}

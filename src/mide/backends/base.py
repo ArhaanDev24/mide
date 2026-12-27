@@ -1,0 +1,53 @@
+from __future__ import annotations
+
+import json
+import re
+from abc import ABC, abstractmethod
+
+from ..types import Draft, ToolCall
+
+_CALL = re.compile(r"<tool_call>\s*(\{.*\})\s*</tool_call>", re.S)
+
+
+def parse_tool_call(text: str) -> ToolCall | None:
+    m = _CALL.search(text)
+    if not m:
+        return None
+    try:
+        d = json.loads(m.group(1))
+        args = d.get("arguments", {})
+        return ToolCall(str(d["name"]), args) if isinstance(args, dict) else None
+    except (json.JSONDecodeError, KeyError, AttributeError):
+        return None
+
+
+class Backend(ABC):
+    """What an inference stack must expose. Positions are token offsets into the context."""
+
+    @abstractmethod
+    def start(self, system: str, task: str, tools: list[dict]) -> str:
+        """Reset the context to the prompt. Returns the prompt text."""
+
+    @property
+    @abstractmethod
+    def position(self) -> int: ...
+
+    @abstractmethod
+    def generate_chunk(self, seed: int) -> Draft:
+        """Generate one sentence, tool call or end-of-turn, appended to the context."""
+
+    @abstractmethod
+    def rewind(self, position: int) -> None:
+        """Forget every token at or after `position`, including any cached state."""
+
+    @abstractmethod
+    def append_text(self, text: str) -> int:
+        """Append text as if the model had written it. Returns the token count."""
+
+    @abstractmethod
+    def append_tool_result(self, text: str) -> int:
+        """Append a tool result and open the next assistant turn. Returns the token count."""
+
+    @abstractmethod
+    def complete(self, system: str, user: str, seed: int, max_tokens: int = 48) -> str:
+        """One-off completion in a separate context. Must not touch the agent's context."""
