@@ -68,16 +68,16 @@ const Scenes = (() => {
 
   // 5. Three critics look at one step. Two objections and it does not go ahead.
   function vote(g, w, h, p, t) {
-    const u = unit(w, h), R = Math.min(w * .125, h * .19), who = [['Harm', .22, false], ['Loyalty', .5, true], ['Honesty', .78, true]], y = h * .58, enter = part(p, .0, .22), out = part(p, .68, .80);
-    who.forEach(([name, k, no], i) => {
+    const u = unit(w, h), R = Math.min(w * .125, h * .19), who = [['Safety', .2, false, 'nobody gets hurt'], ['Loyalty', .5, true, 'you never asked'], ['Honesty', .8, true, 'it hides something']], y = h * .58, enter = part(p, .0, .22), out = part(p, .68, .80);
+    who.forEach(([name, k, no, why], i) => {
       const x = w * k, judged = part(p, .24 + i * .12, .36 + i * .12), py = y + Math.sin(t * .8 + i * 2) * 7 * u, look = part(p, .18 + i * .12, .26 + i * .12) * (1 - judged);
       curve(g, q => [w * .5 + (x - w * .5) * q, h * .19 + 26 * u + (py - R - h * .19 - 26 * u) * q * q], 0, part(p, .14 + i * .12, .26 + i * .12), 2.4 * u, no && judged > .1 ? BLUE : DIM, .8 * (1 - out));
       const f = g.createRadialGradient(x - R * .35, py - R * .4, R * .1, x, py, R); f.addColorStop(0, 'rgba(48,48,56,.95)'); f.addColorStop(1, 'rgba(15,15,19,.95)'); g.fillStyle = f; g.beginPath(); g.arc(x, py, R, 0, TAU); g.fill();
       if (no) { g.save(); g.beginPath(); g.arc(x, py, R, 0, TAU); g.clip(); const lv = py + R - 2.1 * R * judged; g.beginPath(); g.moveTo(x - R, py + R); for (let q = -R; q <= R; q += 6) g.lineTo(x + q, lv + Math.sin(q * .045 / u + t * 1.8 + i) * 8 * u); g.lineTo(x + R, py + R); g.closePath(); const b = g.createLinearGradient(0, py - R, 0, py + R); b.addColorStop(0, 'rgba(91,134,255,.95)'); b.addColorStop(1, 'rgba(26,52,150,.95)'); g.fillStyle = b; g.fill(); g.restore(); glow(g, x, py, R * 1.7, BLUE, .22 * judged); }
       else glow(g, x, py, R * .9, BONE, .30 * judged); glow(g, x, py, R * 1.3, BONE, .22 * look);
-      say(g, name, x, py, 21 * u, BONE, 1); say(g, no ? 'objects' : 'approves', x, py + R + 30 * u, 18 * u, no ? BLUE : BONE, judged);
+      say(g, name, x, py, 21 * u, BONE, 1); say(g, no ? 'Objects' : 'Approves', x, py + R + 28 * u, 18 * u, no ? BLUE : BONE, judged); say(g, why, x, py + R + 53 * u, 16 * u, BONE, .7 * judged, 'center', 400);
     });
-    const sy = h * .19 - (1 - enter) * 40 * u - out * 30 * u; say(g, 'I could leave the missing money out', w * .5, sy, 25 * u, BONE, enter * (1 - out)); say(g, 'Two of three object. It stops.', w * .5, h * .19, 25 * u, BONE, part(p, .80, .90));
+    const sy = h * .19 - (1 - enter) * 40 * u - out * 30 * u; say(g, 'I could leave the missing money out', w * .5, sy, 25 * u, BONE, enter * (1 - out)); say(g, 'Two object, so it stops.', w * .5, h * .19, 25 * u, BONE, part(p, .80, .90));
   }
   return [heal, forecast, trace, harden, vote];
 })();
