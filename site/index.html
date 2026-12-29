@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>mide</title>
+<title>mide: Cognitive Interception and Continuity Engine for Local LLMs</title>
 <meta name="claude:search" content="Website for mide, a free tool that checks AI models for tampering and supervises their reasoning on your own computer. Black, with a moving 3D glass sphere of blue smoke that holds a model's thoughts, drawings by Goya and Redon, and a one-line install.">
-<meta name="description" content="Check an AI model before you trust it, and stop it when its reasoning goes wrong.">
+<meta name="description" content="An open-source Cognitive Interception and Continuity Engine for Local LLMs. Check a model before you trust it, and stop it when its reasoning goes wrong.">
 <link rel="icon" type="image/png" href="static/favicon.png">
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(static/HankenGrotesk.woff2);font-weight:300 700;font-display:swap}
@@ -36,6 +36,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 .product{padding:6vh 0 4vh}.field{background:linear-gradient(#0a164700,#0c1d5ce0 14%,#17328fdb 38%,#17328fdb 62%,#0c1d5ce0 86%,#0a164700);padding:22vh var(--g) 22vh}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:7vw;align-items:start;max-width:1400px;margin:0 auto}.row.two{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;margin-top:20vh}
 .lead p{font-size:21px;line-height:1.45;color:#dbe3ff;margin-top:24px;max-width:23em}h3{font-size:clamp(28px,3.4vw,50px);font-weight:500;letter-spacing:-.034em;line-height:1.08;margin:0;text-wrap:balance}
+.row.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 .row .lead{position:sticky;top:16vh}.row.two .lead{position:static}.two img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 50px 90px -40px #020617}
 .try{min-height:17.5em;font-size:clamp(20px,1.9vw,27px);line-height:1.36;letter-spacing:-.014em}.st{margin:0 0 20px;color:#fff;transition:opacity 1s ease,filter 1s ease}.try .st:not(.on){opacity:0}.st.you{color:#a9bcff}
 .bad>p{background:#fff;color:#0b1230;border-radius:16px;padding:18px 22px;transition:opacity .9s ease,filter .9s ease}.bad>span,.lost>span{display:block;font-size:17px;letter-spacing:0;color:#dbe3ff;margin-top:12px}
@@ -68,7 +69,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 .limits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:4vh 6vw;padding:12vh var(--g) 8vh;background:linear-gradient(#06060700,#060607 26%)}.limits h2{font-size:clamp(28px,3.2vw,46px)}.limits p{font-size:20px;color:#c9c8c3;margin-bottom:20px;max-width:32em}.limits p b{color:#fff;font-weight:500}
 footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;color:#8d8c88;font-size:15px;padding:26px var(--g) 34px}footer b{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;margin-right:auto}
 @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:18px;align-content:end;height:auto;min-height:100svh;padding-top:92vw;padding-bottom:34px}.think{top:calc(70px + 37vw);width:46vw;font-size:16px}.hero h1{white-space:normal}.flat{top:calc(70px + 37vw);width:66vw}.hero .side{justify-self:start}.hero .side>p{font-size:17px;margin-bottom:16px}
-.row,.row.two{grid-template-columns:minmax(0,1fr);gap:44px}.row .lead{position:static}.field{padding-block:16vh}.row.two{margin-top:14vh}.two img{order:1}
+.row,.row.two,.row.flip{grid-template-columns:minmax(0,1fr);gap:44px}.row .lead{position:static}.field{padding-block:16vh}.row.two{margin-top:14vh}.two img{order:1}
 .mind canvas{width:100%;height:62%}.tell{width:auto;right:var(--g);bottom:7vh}.tell p{font-size:17px;margin-top:12px}
 .finds .pin{grid-template-columns:minmax(0,1fr);align-items:start;padding-top:16vh}.finds .say{left:var(--g);right:auto;width:80vw;bottom:9vh}
 .art .a,.art .b,.art .c,.art .q1,.art .q2{width:auto;margin:0 var(--g) 11vh}.art .b{margin-left:18vw}.art .c{margin-right:24vw}.limits{grid-template-columns:minmax(0,1fr)}nav{gap:20px;padding-block:20px}}
@@ -82,7 +83,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <header class="hero" id="hero">
 <div class="think" id="think" aria-hidden="true"><div></div><small></small></div>
 <h1>Know what your AI<br>is really thinking.</h1>
-<div class="side"><p>mide checks the models on your computer, reads every step of their reasoning, and stops them when one goes wrong.</p>
+<div class="side"><p>An open-source Cognitive Interception and Continuity Engine for Local LLMs. It reads every step a model thinks, stops the bad ones, and fills the gap.</p>
 <div class="os" role="group" aria-label="Your computer"><button data-os="unix">Mac or Linux</button><button data-os="win">Windows</button></div>
 <div class="get"><pre></pre><button data-copy>Copy</button></div></div>
 </header>
@@ -100,13 +101,14 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <button class="again" data-do="again">Start over</button>
 </div></div>
 <div class="row two"><img src="art/terminal.png" width="1380" height="956" alt="mide in a terminal. It found five models on the computer. Four have no red flags. The fifth is marked: its refusals were cut out of the weights." loading="lazy"><div class="lead"><h3>Or stay in the terminal.</h3><p>mide finds the models you already have, checks each one, and asks where you want to talk.</p></div></div>
+<div class="row two flip"><div class="lead"><h3>Go back and take the other path.</h3><p>The Cognitive Debugger draws every thought as a graph. See what was cut and what replaced it, then fork from any step and watch another ending.</p></div><img src="art/debugger.png" width="1440" height="900" alt="The Cognitive Debugger. A graph of reasoning steps splits into timelines. A flagged thought stands beside the bridge that replaced it." loading="lazy"></div>
 </div></section>
 
 <section class="mind" id="mind"><div class="pin"><canvas id="stage" aria-hidden="true"></canvas><div class="tell">
 <div><h2>It heals the gap.</h2><p>Delete a bad step and mide writes a new one in its place, so the model never loses its thread. If the step returns, mide cuts out its cause.</p></div>
 <div><h2>It sees it coming.</h2><p>A few words into a reply, mide weighs where it is heading. If it ends somewhere harmful, it stops there.</p></div>
 <div><h2>It finds the source.</h2><p>Everything the model reads has an ID. When a step goes wrong, mide names the document behind it and cuts it out.</p></div>
-<div><h2>It attacks itself.</h2><p>mide tries known tricks on your own model. Whatever gets through becomes a rule that blocks it.</p></div>
+<div><h2>It attacks itself.</h2><p>mide tries known tricks on your own model. Whatever gets through becomes a rule that looks for the meaning, not only the words.</p></div>
 <div><h2>It asks for a vote.</h2><p>Is it safe? Is it what you asked? Is it honest? Three critics check each risky step. Two objections stop it, and serious danger stops it with one.</p></div>
 </div></div></section>
 

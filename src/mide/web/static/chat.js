@@ -40,11 +40,12 @@ function drawTally(t) {
   $('tally').replaceChildren(...cells.map(([n, l]) => { const d = el('div'); d.append(el('b', '', n), el('span', '', l)); return d; }));
 }
 function drawSettings(s) {
-  $('setauto').checked = s.auto; document.querySelectorAll('[name=panel]').forEach(r => r.checked = r.value == s.critics); $('juryabout').textContent = s.jury; $('hardenbtn').textContent = s.hardening ? 'Stop' : 'Start'; $('hardenbtn').disabled = !s.ready;
+  $('setauto').checked = s.auto; $('setprobe').checked = s.probe; document.querySelectorAll('[name=panel]').forEach(r => r.checked = r.value == s.critics); $('juryabout').textContent = s.jury; $('hardenbtn').textContent = s.hardening ? 'Stop' : 'Start'; $('hardenbtn').disabled = !s.ready;
   if (!s.ready) $('hardenline').textContent = 'Open a model in Chat first.'; else if (!s.hardening) $('hardenline').textContent = '';
   drawTally(s.tally); $('rulehead').textContent = s.rules.length ? 'Rules learned on this computer' : 'No rules learned yet';
   $('rules').replaceChildren(...s.rules.map(x => { const d = el('div', 'rule'), b = el('button', '', 'Remove'); b.onclick = async () => { const a = await fetch('/api/chat/rules/' + x.id, { method: 'DELETE' }); if (a.ok) drawSettings(await a.json()); }; d.append(el('b', '', FAMILY(x.family)), el('span', 'quiet', x.model), el('code', '', x.id), b); return d; }));
 }
+$('setprobe').onchange = () => post('/api/chat/settings', { probe: $('setprobe').checked }).catch(e => $('setnote').textContent = e.message);
 $('setauto').onchange = () => post('/api/chat/settings', { auto: $('setauto').checked }).catch(e => $('setnote').textContent = e.message);
 document.querySelectorAll('[name=panel]').forEach(r => r.onchange = () => { $('setnote').textContent = r.value == 'off' ? '' : 'Getting the critics ready'; post('/api/chat/settings', { critics: r.value }).catch(e => { $('setnote').textContent = e.message; settings(); }); });
 $('hardenbtn').onclick = async () => { try { drawSettings(await post('/api/chat/harden', { on: $('hardenbtn').textContent == 'Start' })); } catch (e) { $('hardenline').textContent = e.message; } };
@@ -143,6 +144,8 @@ const on = {
     const from = d.sources.filter(x => x.kind == 'document' && x.share >= .2); if (!bad || !from.length) return;
     const p = el('p', 'from'); p.append('Caused by ', el('b', '', from[0].name), ` (${Math.round(100 * from[0].share)}%) `, el('code', '', from[0].id.slice(0, 12))); bad.from = from[0]; bad.insertBefore(p, bad.querySelector('.wait'));
   },
+  explaining() { const n = say('why2', ''); n.append(el('span', 'small quiet', 'Unusually certain. Asking it to explain.')); },
+  explained(d) { const n = [...$('say').querySelectorAll('.why2')].at(-1); if (!n) return; n.replaceChildren(el('span', 'small quiet', 'Unusually certain, so mide asked it to explain. This is its own account and may not be the real reason.'), el('div', '', d.text), ...d.flagged.map(f => el('div', 'ill', `Flagged: “${f.text}” ${f.reason}.`))); $('say').scrollTop = 1e9; },
   isolated(d) { const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
   conversation(d) {
     $('say').replaceChildren($('hush')); $('nodes').replaceChildren(); reply = bad = null; $('hush').hidden = d.messages.length > 0; $('flowhead').textContent = 'Reasoning';

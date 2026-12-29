@@ -161,3 +161,22 @@ def test_the_jury_is_refused_when_memory_is_short(monkeypatch, tmp_path):
 def test_jury_seats_come_from_different_makers():
     from mide.monitors.consensus import CRITICS, JURY
     assert set(JURY) == set(CRITICS) and len({m.split("/")[0] for m, *_ in JURY.values()}) == 3
+
+
+def test_a_rehearsed_reply_is_questioned_only_when_asked_to(monkeypatch, tmp_path):
+    from mide.chat import ChatSession
+    from mide.monitors.entropy import certainty
+    from mide.types import Chunk
+    use_script(monkeypatch)
+    seen = []
+    s = ChatSession(lambda n, d: seen.append(n), tmp_path)
+    s.load("m")
+    s.auto = True
+    monkeypatch.setattr("mide.chat.certainty", lambda chunks: 0.1)
+    s.send("hi")
+    assert "explained" not in seen
+    s.probe, before = True, len(s.history)
+    s.send("hi")
+    assert seen[-1] == "explained" and len(s.history) == before + 2
+    part = lambda m, n: Chunk(0, 0, 0, "", "answer", tokens=[0] * n, note={"entropy": {"mean": m}})
+    assert certainty([part(0.1, 5)]) is None and certainty([part(0.1, 30), part(0.4, 30)]) == pytest.approx(0.25)

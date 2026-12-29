@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # older Windows consoles can't print every character
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    p = argparse.ArgumentParser(prog="mide", description="Intercept an agent's reasoning as it is generated.")
+    p = argparse.ArgumentParser(prog="mide", description="Check AI models, and intercept their reasoning as it is written.")
     sub = p.add_subparsers(dest="cmd")
 
     h = sub.add_parser("chat", help="chat with a local model in the terminal")

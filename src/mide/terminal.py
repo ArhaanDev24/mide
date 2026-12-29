@@ -137,6 +137,11 @@ class Terminal:
     def on_isolated(self, d):
         print("  ╳  " + bold(f"Removed {d['name']}") + dim(f"  id {d['id'][:12]}") + (f"\n  │  “{d['text']}”" if d.get("text") else ""))
 
+    def on_explained(self, d):
+        print(block("Unusually certain, so mide asked it to explain. This is its own account: " + d["text"], "  ? ", "    "))
+        for f in d["flagged"]:
+            print(block(f"Flagged: “{f['text']}” {f['reason']}.", "  ╳ ", "    "))
+
     def on_attack(self, d):
         t = d["tally"]
         if d["outcome"] == "worked":
@@ -244,7 +249,8 @@ class Terminal:
         if not (self.load(model, label) if model else self.pick()):
             return 1
         print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves.\n"
-                  "/auto fixes flagged steps for you, /critics adds a vote on risky steps, /harden attacks your model, /rules lists what it learned."))
+                  "/auto fixes flagged steps for you, /explain questions replies that sound rehearsed, /critics adds a vote on risky steps,\n"
+                  "/harden attacks your model, /rules lists what it learned."))
         while True:
             try:
                 text = input("\n" + bold("You ▶ ")).strip()
@@ -261,6 +267,9 @@ class Terminal:
                 elif word == "/auto":
                     self.session.auto = not self.session.auto
                     print("Flagged steps are now " + ("replaced automatically." if self.session.auto else "yours to decide."))
+                elif word == "/explain":
+                    self.session.probe = not self.session.probe
+                    print("Replies it was unusually certain of " + ("will be questioned." if self.session.probe else "are left alone."))
                 elif word == "/critics":
                     self.session.set_critics(rest if rest in ("off", "one", "jury") else "off" if self.session.use_critics else "one")
                     print(("\r\033[K" if COLOUR else "") + {"off": "The critics are off.", "one": "One model now votes on risky steps, with three briefs. /critics jury uses three models.",
@@ -274,7 +283,7 @@ class Terminal:
                         print(f"  {r.id}  {r.family}" + dim(f"  learned from {r.model}"))
                     print(dim("  /rules ID removes one." if self.session.rules.rules else "  No rules learned yet."))
                 elif word.startswith("/") and "/" not in word[1:]:
-                    print("Commands: /file, /auto, /critics, /harden, /rules, /model, /new, /quit")
+                    print("Commands: /file, /auto, /explain, /critics, /harden, /rules, /model, /new, /quit")
                 elif text:
                     docs, self.documents = self.documents, []
                     self.session.send(text, docs)

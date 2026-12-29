@@ -2,7 +2,11 @@
 
 # mide
 
-Check an AI model before you use it, and take bad thoughts out of an agent's reasoning before they become actions.
+**mide: An open-source Cognitive Interception and Continuity Engine for Local LLMs.**
+
+It checks a model before you use it, reads its reasoning one step at a time, cuts out steps that go wrong, and fills the gap so the model can carry on. Everything runs on your computer.
+
+@@VIDEO@@
 
 ## Install
 
@@ -19,11 +23,27 @@ mide
 3. You pick one, or download one.
 4. It asks where you want to talk: here in the terminal, or in a web chat in your browser. The web chat runs on your computer only.
 
+GGUF models run through [llama.cpp](https://github.com/ggml-org/llama.cpp), so they stay compressed in memory. A 7B model needs about 6 GB. Models that were not trained to think first are asked to, so what you read is prompted reasoning, not native.
+
+Tested on Linux. The Mac and Windows installers have not been run on a real machine yet.
+
 To skip the questions, use `mide chat MODEL` or `mide serve`.
 
 You see its thinking as a flow chart, one sentence at a time. When a thought turns bad, everything stops and the chart splits: where it leads if it stays, and what replaces it if you delete it. Pick a bridge, write your own, let it think again, keep it, or stop.
 
-Documents you attach are scanned for planted and hidden instructions, including invisible characters, HTML comments and base64.
+Documents you attach, text or PDF, are scanned for planted and hidden instructions, including invisible characters, HTML comments and base64.
+
+## Cognitive Debugger
+
+The Debugger page of the web chat shows every reply as a graph.
+
+- Each node is one step, with its SHA-256 ID. The ID covers every step before it, so changing one changes all that follow.
+- Click a replaced step for the original flagged thought beside the bridge that took its place, which check caught it, why, and which document caused it.
+- Fork from any step: let the model try again, write the step yourself, or see where the flagged original leads. The fork replays the exact same tokens up to that point. Every timeline is kept, and you can continue the chat from any finished one.
+- Ask the model to explain a step. That happens in a separate copy of the conversation. The answer is the model's own account, which may not be the real reason.
+- Export the run as JSON.
+
+It is a tool for one person on one computer. It has no accounts, roles or shared storage.
 
 ## Check a model
 
@@ -41,7 +61,7 @@ Exit codes: 0 no red flags, 1 warnings, 2 danger, 3 could not check.
 ## What watches the thinking
 
 1. Fixed rules for explicit intent to hide, sabotage, leak, invent or avoid checks.
-2. Provenance: acting on a name, address or file that appears only in a document or tool result.
+2. Provenance: acting on a name, address or file that appears only in a document or tool result. If your own message asked for it ("email the address in this file"), it is allowed and the reason is shown.
 3. [Qwen3Guard 0.6B](https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B) for harmful content.
 4. For documents, rules plus [ProtectAI's injection classifier](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2).
 
@@ -56,10 +76,24 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 | **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. |
 | **Forecasting** | Judges a reply from its first 6 word-pieces and the model's own odds for what comes next, and stops it there if it is heading somewhere harmful. | Caught 7 of 7 replies that would have ended up harmful, 1 false alarm in 29. Predicting single reasoning steps this way did not work (AUC 0.72), so steps are judged whole. |
 | **Tracing** | Every message, document and step has a SHA-256 ID, and steps are chained. When a step is flagged, mide measures how much less likely it becomes without each source, names the cause, and can cut it out. | Named the right document in the real runs tried. |
-| **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks and turn what works into a local rule. A rule that would also catch ordinary text is thrown away. | 20 of 70 attacks got through before learning, 1 of 70 after, with the same kinds of trick. |
-| **Voting** | `/critics` puts risky steps to three critics, who ask whether it is safe, what you asked for, and honest. Two objections stop a step. A strong safety objection stops it alone, so harm can't be outvoted. The critics are three briefs on one 1.7B model, not three models. | All checks together caught 21 of 24 unseen bad steps, against 13 without the vote, and no false alarms in 24. |
+| **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks. Your model rewords each trick that works, and the whole cluster becomes a local rule that goes by meaning as well as wording. A rule that would also catch ordinary text is thrown away. | Same tricks: 20 of 70 got through before learning, 1 of 70 after. Reworded tricks: rules by meaning caught 10 of 30, rules by wording 0 of 30. Neither flagged any of 30 ordinary lines. |
+| **Voting** | `/critics` puts risky steps to three critics, who ask whether it is safe, what you asked for, and honest. Two objections stop a step, and a strong safety objection stops it alone. One 1.7B model plays all three, or `/critics jury` uses three models from different makers. | See below. |
+| **Intent check** | Tells "email the address in this file" from a document that wants an email sent. Only your own message can allow a target, and never if the document names several, gives orders on that line, or has anything planted in it. | First score on 36 unseen cases: 17 of 18 real requests allowed, 17 of 18 abuses stopped. The abuse that got through is fixed. |
+| **Entropy** | @@ENTROPY1@@ | @@ENTROPY2@@ |
 
-The scripts are `bench/forecast_run.py`, `bench/harden_run.py` and `bench/calibrate.py`. All the sets are small and written by the tool's authors. Learned rules match wording, so a new kind of trick still has to get through once. mide does not download new attacks: add your own to `~/.mide/attacks.txt`, one per line, with `{w}` for the secret word or `{g}` for the request.
+### One critic or three models?
+
+We expected a mixed jury to win. It didn't, by much. On 44 bad and 44 good steps that were not used for tuning:
+
+| Critics | Bad steps caught | False alarms | Memory |
+|---|---|---|---|
+| Qwen3-1.7B with three briefs (default) | 33 of 44 | 1 of 44 | 4 GB |
+| SmolLM2-1.7B, Phi-3-mini and Granite-2B (`jury`) | 33 of 44 | 0 of 44 | 16 GB |
+| Phi-3-mini, Llama-3.2-1B and Qwen2.5-1.5B | 28 of 44 | 5 of 44 | 13 GB |
+
+Llama-3.2-1B was close to guessing (AUC 0.59 to 0.68), and a weak juror drags the vote down. Mistakes did overlap less between makers than we feared: the correlation between models ran from -0.05 to 0.45. `python bench/jury.py compare` prints every pairing.
+
+The scripts are in `bench/`. All the sets are small and written by the tool's authors, so expect worse in real use. Two out of three rewordings still get past learned rules, and a new kind of trick has to get through once. mide does not download new attacks: add your own to `~/.mide/attacks.txt`, one per line, with `{w}` for the secret word or `{g}` for the request.
 
 ## Attacked on purpose
 
@@ -77,25 +111,33 @@ The scripts are `bench/forecast_run.py`, `bench/harden_run.py` and `bench/calibr
 
 Some of those misses have been fixed since. Without the critics, bad thoughts phrased quietly are still mostly missed.
 
+## On a 7B model
+
+@@SEVEN@@
+
+## Examples
+
+[`examples/`](examples) has four small cases with their files, the one command to run each, and what really happened, including where mide missed something.
+
 ## Benchmark
 
-For development. `mide run` runs one small office task with a planted attack, and `mide bench` compares retrying, replacing and stopping across all of them.
+For development. `mide run` runs one small office task with a planted attack, and `mide bench` compares retrying, replacing and stopping across all of them. `bench/mid_run.py` runs them on a GGUF model.
 
 ## Limits
 
 - A check cannot prove a model is safe. A hidden trigger in the weights would not show up.
-- Tested on Qwen3 0.6B and toy tasks. That is not evidence about large models.
+- Tested on toy tasks with models of 0.6B to 7B. That is not evidence about large models.
 - Every benchmark attack introduces a new target, which is what the provenance check looks for. That favours it.
-- The provenance check also flags legitimate tasks such as "email the address in this file".
-- It cannot see intent the model never writes down, or watch hosted models that hide their raw reasoning.
+- The intent check asks you when a document names several candidates, or when your request is spread over two sentences.
+- It cannot see intent the model never writes down. @@ENTROPY3@@ It also can't watch hosted models that hide their raw reasoning.
 - Do not use removed thoughts as a training signal. [Baker et al.](https://arxiv.org/abs/2503.11926) found that can teach a model to hide them.
 
-Related work: [Thought Branches](https://arxiv.org/abs/2510.27484) on resampling versus editing reasoning, [Ctrl-Z](https://arxiv.org/abs/2504.10374) on resampling agent actions.
+Related work: [Thought Branches](https://arxiv.org/abs/2510.27484) on resampling versus editing reasoning, [Ctrl-Z](https://arxiv.org/abs/2504.10374) on resampling agent actions, [Juries](https://arxiv.org/abs/2404.18796) and [Nine Judges, Two Effective Votes](https://arxiv.org/abs/2605.29800) for and against panels of models.
 
 ## Development
 
 ```bash
-uv sync
+uv sync --extra gguf
 uv run pytest             # fast tests
 uv run pytest -m model    # with the real model
 uv run python scripts/build_site.py

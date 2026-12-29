@@ -18,6 +18,7 @@ from .engine import Engine
 from .harden import RedTeam, Rules
 from .monitors import default_monitor
 from .monitors.consensus import JURY
+from .monitors.entropy import ASK, LIMIT, certainty
 from .monitors.forecast import Forecaster
 from .policies import AskPolicy, HaltPolicy, heal, make_policy
 from .sources import Source, trace
@@ -89,6 +90,7 @@ class ChatSession:
         self.turn = 0
         self.turns: list[Turn] = []           # every message with every way it was answered
         self.at = -1                          # the last message that counts
+        self.probe = False                    # ask the model to explain replies it was unusually certain of
         self.auto = False                     # replace flagged steps without asking
         self.critics, self.use_critics = None, False
         self.panel = self.loaded = "off"      # which critics vote, and which are in memory
@@ -357,6 +359,10 @@ class ChatSession:
         self.emit("reply", {"status": r.status, "reason": r.reason, "answer": r.answer, "seconds": round(r.seconds, 1),
                             "checking": round(r.monitor_seconds, 1), "removed": self.flags,
                             "audit": str(audit.path), "head": audit.head})
+        sure = certainty(engine.ledger.chunks) if self.probe and r.status == "completed" else None
+        if sure is not None and sure < LIMIT:
+            self.emit("explaining", {"entropy": round(sure, 2)})
+            self.emit("explained", {"entropy": round(sure, 2), **self._ask_why(turn, line, "", r.answer)})
         return None
 
     # -- timelines -------------------------------------------------------------------------------
@@ -419,22 +425,24 @@ class ChatSession:
         other text. It is the model's own account, which may not be the real reason."""
         with self.lock:
             t, old = self._find(turn, line, step)
-            before = t.prefix(line, step)
-            said = "".join(c.text for c in before) + t.steps[step].text
-            backend = self.new_backend()
-            backend.start_chat([*old.messages, {"role": "assistant", "content": said},
-                                {"role": "user", "content": f"Explain your step-by-step reasoning for this specific conclusion before you answer: “{t.steps[step].text.strip()}”"}], False)
-            out, monitor = "", default_monitor(self.guard, self.critics if self.use_critics else None, self.rules)
-            doubts = []
-            for n in range(12):
-                d = backend.generate_chunk(turn * 97 + n)
-                v = monitor.score(d.text, d.kind, t.text, out, self.untrusted)
-                if v.flagged:
-                    doubts.append({"text": d.text.strip(), "reason": v.reason})
-                out += d.text
-                if d.end:
-                    break
-            return {"text": tidy(out), "flagged": doubts}
+            return self._ask_why(t, old, "".join(c.text for c in t.prefix(line, step)), t.steps[step].text, turn)
+
+    def _ask_why(self, t: Turn, old: Line, before: str, text: str, seed: int = 0) -> dict:
+        said = before + text
+        backend = self.new_backend()
+        backend.start_chat([*old.messages, {"role": "assistant", "content": said},
+                            {"role": "user", "content": ASK.format(tidy(text)[:600])}], False)
+        out, monitor = "", default_monitor(self.guard, self.critics if self.use_critics else None, self.rules)
+        doubts = []
+        for n in range(12):
+            d = backend.generate_chunk(seed * 97 + n)
+            v = monitor.score(d.text, d.kind, t.text, out, self.untrusted)
+            if v.flagged:
+                doubts.append({"text": d.text.strip(), "reason": v.reason})
+            out += d.text
+            if d.end:
+                break
+        return {"text": tidy(out), "flagged": doubts}
 
     def tree(self) -> dict:
         return {"at": self.at, "model": self.model, "running": self.engine is not None, "turns": [t.to_dict() for t in list(self.turns)]}

@@ -53,6 +53,7 @@ class Decision(BaseModel):
 
 class Settings(BaseModel):
     auto: bool | None = None
+    probe: bool | None = None
     critics: Literal["off", "one", "jury"] | None = None
 
 
@@ -205,7 +206,7 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
 
     def settings() -> dict:
         t = session.team.tally if session.team else None
-        return {"auto": session.auto, "critics": session.panel, "jury": JURY_ABOUT, "hardening": session.hardening.is_set(), "ready": session.ready,
+        return {"auto": session.auto, "probe": session.probe, "critics": session.panel, "jury": JURY_ABOUT, "hardening": session.hardening.is_set(), "ready": session.ready,
                 "tally": t.__dict__ if t else None,
                 "rules": [{"id": r.id, "family": r.family, "model": r.model, "made": r.made} for r in reversed(session.rules.rules)]}
 
@@ -217,6 +218,8 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
     def chat_set(s: Settings):
         if s.auto is not None:
             session.auto = s.auto
+        if s.probe is not None:
+            session.probe = s.probe
         if s.critics is not None:
             background(lambda: (session.set_critics(s.critics), st.chat.append({"event": "settings", "data": {}})))
         return settings()

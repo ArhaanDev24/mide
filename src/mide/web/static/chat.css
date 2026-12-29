@@ -123,3 +123,4 @@ body[data-at="debug-page"] #memory{opacity:.35}#debug-page{height:calc(100dvh - 
 #dnote:empty{display:none}
 @media(max-width:1000px){#debug-page{height:auto}#dbody{grid-template-columns:minmax(0,1fr);height:auto}.dleft{order:2}#dgraph{height:62vh}.dright{order:1}.bar-top nav{overflow-x:auto}.bar-top nav a{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#debug-page .gnode{animation:none}}
+.turnx.why2{font-size:16px;color:var(--ash)}.turnx.why2 .ill{margin-top:8px}
