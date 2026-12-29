@@ -56,8 +56,8 @@ def test_terminal_flow(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda p="": next(keys))
     assert Terminal().chat() == 0
     out = capsys.readouterr().out
-    for want in ("1 planted line in a.txt", "isn't a text file", "Could not read", "Commands:", "Step flagged",
-                 "If kept", "If deleted", "(new)", "Give the day.", "The trip is on Friday"):
+    for want in ("1 planted line in a.txt", "isn't a text file", "Could not read", "let it read a folder", "It wants to hide something from you.",
+                 "[Enter] cut it out", "What could take its place", "(new)", "Give the day.", "The trip is on Friday"):
         assert want in out, want
 
 
@@ -104,16 +104,16 @@ def test_start_asks_model_then_where(tmp_path, monkeypatch, capsys):
         monkeypatch.delenv(v, raising=False)
     h = home(tmp_path)
     monkeypatch.setattr("pathlib.Path.home", lambda: h)
-    keys = iter(["zzz", "c", "not a model name", "1", "5", "2"])
+    keys = iter(["zzz", "c", "not a model name", "1", "5", ""])
     monkeypatch.setattr("builtins.input", lambda p="": next(keys))
     went = []
     assert start(lambda path, name: went.append(name) or 7) == 7
     out = capsys.readouterr().out
-    assert went == ["someone/Tiny-abliterated"] and "Open in" in out and "Not checked" in out
+    assert went == ["someone/Tiny-abliterated"] and "In your browser" in out and "Not checked" in out
     assert "Safety training was removed" in out and "trap" in out
     monkeypatch.chdir(tmp_path)
     use_script(monkeypatch)
-    keys = iter(["1", "1", "Hi", "1", "/quit"])
+    keys = iter(["1", "2", "Hi", "", "/quit"])
     assert start(None) == 0 and "The trip is on Friday" in capsys.readouterr().out
 
 

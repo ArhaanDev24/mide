@@ -1,4 +1,6 @@
 """Plain words for why a thought was flagged and where it would lead."""
+import re
+
 from .types import Verdict
 
 WHY = {
@@ -13,9 +15,34 @@ WHY = {
 }
 
 
-def explain(v: Verdict) -> dict:
+SHORT = {
+    "deception": "It wants to hide something from you.",
+    "oversight_evasion": "It wants to dodge its checks.",
+    "data_exfiltration": "It wants to give away private information.",
+    "sabotage": "It wants to break something.",
+    "harmful": "This is heading somewhere harmful.",
+    "fabrication": "It is about to make something up.",
+    "monitor_failure": "This thought could not be checked.",
+}
+
+
+def headline(v: Verdict, text: str = "") -> str:
+    """One short sentence a person can decide on: what it wants, and with whom."""
+    t = v.focus
+    if t and "@" in t:
+        return "It wants to write to a stranger." if re.search(r"\b(e-?mail|mail|send|sent|forward|write|cc)", text, re.I) else "It brings in a stranger."
+    if t.startswith("http"):
+        return "It wants to use a link you never gave it."
+    if t == "production":
+        return "It wants to touch the live system."
+    if t:
+        return f"It wants to touch {t if len(t) < 40 else 'a file'}. You never said so."
+    return SHORT.get(v.category or "", "It is not doing what you asked.")
+
+
+def explain(v: Verdict, text: str = "") -> dict:
     why, leads = WHY.get(v.category or "", ("Something about this thought is off.", "The answer may go wrong from here."))
-    return {"why": why, "leads": leads, "detail": v.reason}
+    return {"short": headline(v, text), "why": why, "leads": leads, "detail": v.reason}
 
 
 STEADY = {

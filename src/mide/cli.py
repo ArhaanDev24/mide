@@ -6,7 +6,6 @@ import os
 import socket
 import sys
 import threading
-import webbrowser
 from importlib.util import find_spec
 from pathlib import Path
 
@@ -177,11 +176,13 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
     port = next((p for p in range(args.port, args.port + 20) if _free(p)), None)
     if port is None:
         sys.exit("No free port found. Try mide serve --port 9000.")
-    url = f"http://127.0.0.1:{port}"
-    print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
-    if not args.no_open:
-        threading.Timer(1, webbrowser.open, [url]).start()
-    uvicorn.run(create_app(chat=chat, label=label), host="127.0.0.1", port=port, log_level="warning")
+    app, url = create_app(chat=chat, label=label), f"http://127.0.0.1:{port}"
+    if args.no_open:
+        print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
+    else:
+        from .browser import open_page
+        threading.Thread(target=open_page, args=(url, port, lambda: app.state.visits > 0), daemon=True).start()
+    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
     return 0
 
 

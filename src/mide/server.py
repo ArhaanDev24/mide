@@ -89,6 +89,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
     """`chat` is a model to load at once, chosen in the terminal. `label` is what to call it."""
     test_lock = threading.Lock()
     app, st = FastAPI(title="mide"), State()
+    app.state.visits = 0
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
@@ -313,6 +314,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
 
     @app.get("/")
     def index():
+        app.state.visits += 1
         return FileResponse(HERE / "web" / "index.html")
 
     app.mount("/static", StaticFiles(directory=HERE / "web" / "static"))

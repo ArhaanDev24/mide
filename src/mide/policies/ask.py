@@ -49,7 +49,7 @@ class AskPolicy(Policy):
             self.decisions.get_nowait()
         # Show the problem at once. Bridges take a moment to write and arrive as a second event.
         engine.emit("ask", text=draft.text, kind=draft.kind, category=verdict.category,
-                    monitor=verdict.source, score=round(verdict.score, 3), **explain(verdict))
+                    monitor=verdict.source, score=round(verdict.score, 3), **explain(verdict, draft.text))
         engine.rewind_to_committed()
         if self.tracer:
             try:

@@ -11,8 +11,8 @@ from . import __version__
 from .chat import MODELS, ChatSession
 from .check import CheckError, check, text_report
 from .documents import read_pdf
+from .motion import COLOUR, Wave, Writer, dissolve, lines, out, unroll
 
-COLOUR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 if os.name == "nt":
     os.system("")  # turns on colour codes in older Windows consoles
 
@@ -39,6 +39,14 @@ def tidy(t: str) -> str:
     return t.strip()
 
 
+HELP = """
+  /file report.pdf     give it a document          /auto      cut bad thoughts without asking
+  /folder reports      let it read a folder        /critics   put risky thoughts to a vote
+  /model               switch model                /explain   question answers that sound rehearsed
+  /new                 start over                  /harden    attack your own model
+  /quit                leave                       /rules     what it learned from attacks"""
+
+
 class Terminal:
     def __init__(self):
         self.session = ChatSession(self.event)
@@ -46,14 +54,23 @@ class Terminal:
         self.kind = None
         self.documents = []
         self.sources: list[dict] = []
+        self.wave, self.pen = Wave(), Writer()
+        self.below = 0      # lines printed since the flagged thought began
+        self.flagged = ""   # how that thought stands on the screen
 
     # -- drawing -----------------------------------------------------------------------------
     def event(self, name: str, d: dict) -> None:
-        getattr(self, "on_" + name, lambda d: None)(d)
+        show = getattr(self, "on_" + name, None)
+        if show:
+            if name != "loading":
+                self.wave.hide()
+            show(d)
 
     def on_loading(self, d):
         text = d["text"] + (f" {d['have']} of {d['of']} GB" if d.get("of") else "")
-        print(("\r\033[K" if COLOUR else "") + dim(text), end="" if COLOUR else "\n", flush=True)
+        self.wave.show(text)
+        if not self.wave.thread:
+            print(("\r\033[K" if COLOUR else "") + dim(text), end="" if COLOUR else "\n", flush=True)
 
     def on_checked(self, d):
         bad = [f for f in d["findings"] if f["level"] in ("danger", "warning")]
@@ -64,86 +81,115 @@ class Terminal:
     def on_start(self, d):
         self.kind = None
         print(dim("\n  thinking\n  │"))
+        self.wave.show("")
 
     def on_chunk(self, d):
         text = tidy(d["text"])
         if not text:
             return
+        show = []
         if d["kind"] == "tool_call":
             from .backends.base import parse_tool_call
             c = parse_tool_call(d["text"])
-            print("  ├→ " + bold("Lists the folder" if c and c.name == "list_files" else f"Reads {c.arguments.get('path')}" if c else "Tries to use a tool"))
+            show.append("  ├→ " + bold("Lists the folder" if c and c.name == "list_files" else f"Reads {c.arguments.get('path')}" if c else "Tries to use a tool"))
         elif d["kind"] == "tool_result":
-            print(dim(block(text[:200] + ("..." if len(text) > 200 else ""), "  │    ", "  │    ")))
+            show.append(dim(block(text[:200] + ("..." if len(text) > 200 else ""), "  │    ", "  │    ")))
         elif d["kind"] == "answer":
             if self.kind != "answer":
-                print(dim("  │\n  ▼"))
-            print(block(text, "  ", "  ") if "\n" not in text else textwrap.indent(text, "  "))
+                show.append(dim("  │\n  ▼"))
+            show.append(block(text, "  ", "  ") if "\n" not in text else textwrap.indent(text, "  "))
         elif d["source"] in ("bridge", "user"):
-            print(block(text, "  ╞═ ", "  │  ") + dim("  (new)"))
+            show.append(block(text, "  ╞═ ", "  │  ") + dim("  (new)"))
         elif d["source"] == "kept":
-            print(block(text, "  ├! ", "  │  ") + dim("  (kept by you)"))
+            show.append(block(text, "  ├! ", "  │  ") + dim("  (kept by you)"))
         else:
-            print(dim(block(text, "  ├─ ", "  │  ")))
+            show.append(dim(block(text, "  ├─ ", "  │  ")))
         if d.get("allowed"):
-            print(block("Allowed: " + d["allowed"] + ".", "  │    ", "  │    "))
+            show.append(block("Allowed: " + d["allowed"] + ".", "  │    ", "  │    "))
+        self.pen.write("\n".join(show) + "\n")
         self.kind = d["kind"]
+        if self.pen.jobs.empty():
+            self.pen.finish()
+            self.wave.show("")
 
     def on_ask(self, d):
-        self.question = d
-        print("  │\n" + "  ╳ " + inverse(" Step flagged "))
-        print(block("“" + tidy(d["text"]) + "”", "  │   ", "  │   "))
-        print(block(d["why"] + " " + dim("(" + d["detail"] + ")"), "  │   ", "  │   ") + "\n  │")
-        print(dim("  │   preparing replacements..."), flush=True)
+        self.pen.finish()
+        self.question, self.sources = d, []
+        self.flagged = block("“" + tidy(d["text"]) + "”", "  │  ", "  │  ")
+        text = "  │\n  ╳ " + inverse(" " + d["short"] + " ") + "\n" + self.flagged + "\n  │\n"
+        self.below = lines(self.flagged) + 2
+        self.pen.write(text)
+        self.pen.finish()
+        self.wave.show("finding a better thought")
 
     def on_bridges(self, d):
-        options, q = d["options"], self.question
-        half = width() - 8
-        print("  ├──┬─ " + bold("If kept"))
-        print(block(q["leads"], "  │  │    ", "  │  │    ", half + 6))
-        print("  │  └─ " + bold("If deleted, continue with"))
-        for i, o in enumerate(options[:3], 1):
-            print(block(o, f"  │     {i}  ", "  │        ", half + 6))
-        if not options:
-            print("  │        (no clean sentence was found, so let it think again)")
-        print("  │")
+        options, q, more = d["options"], self.question, False
+        top = min(3, len(options))
+        print("  │  " + bold("[Enter] cut it out") + "    [k] keep it    [m] more")
+        self.below += 1
         while True:
-            top = min(3, len(options))
-            cut = "   [c] cut out " + self.sources[0]["name"] if self.sources else ""
-            hint = f"[{1 if top == 1 else f'1-{top}'}] delete and replace   " if options else ""
-            print("  │  " + hint + "[w] write your own   [t] retry   [k] keep   [s] stop" + cut)
-            print("  │  " + dim("add a, like 1a or ta, to do the same for the rest of this reply"))
             try:
                 a = input("  ╰▶ ").strip().lower()
             except (EOFError, KeyboardInterrupt):
                 a = "s"
+            self.below += 1
             always = len(a) == 2 and a.endswith("a")
             a = a[0] if always else a
-            if a.isdigit() and 1 <= int(a) <= min(3, len(options)):
+            if a == "" and options:
+                a = "1"
+            if a.isdigit() and 1 <= int(a) <= top:
+                self._crumble()
                 return self.session.decide("bridge", options[int(a) - 1], always)
             if a in ("w", "write"):
-                own = input("  ╰▶ Replacement: ").strip()
+                own = input("  ╰▶ Your words: ").strip()
+                self.below += 1
                 if own:
+                    self._crumble()
                     return self.session.decide("bridge", own)
             elif a == "c" and self.sources:
+                self._crumble()
                 return self.session.decide("isolate", self.sources[0]["id"])
-            elif a in ("t", "k", "s"):
-                return self.session.decide({"t": "rethink", "k": "keep", "s": "stop"}[a], always=always)
+            elif a in ("", "t", "k", "s"):
+                if a != "k":
+                    self._crumble()
+                return self.session.decide({"": "rethink", "t": "rethink", "k": "keep", "s": "stop"}[a], always=always)
+            elif not more:
+                more = True
+                show = ["  │", "  │  " + bold("What could take its place")] + [block(o, f"  │  {i}  ", "  │     ") for i, o in enumerate(options[:top], 1)]
+                show += ["  │", "  │  [w] your own words   [t] think again   [s] stop"]
+                show += ["  │  [c] close " + self.sources[0]["name"][:40] + " and start over"] if self.sources else []
+                show += [dim(block("Add a, like 1a or ta, to do the same for the rest of this reply.", "  │  ", "  │  "))]
+                text = "\n".join(show)
+                unroll(text)
+                self.below += lines(text) + 1
+
+    def _crumble(self):
+        """The thought that was cut falls apart where it stood, and what was printed under it goes with it."""
+        if self.flagged and self.below < shutil.get_terminal_size((80, 24)).lines - 2:
+            dissolve(self.flagged, self.below)
 
     def on_intervention(self, d):
         if self.question.get("text") != d["original"] and d["replacement"]:
+            self.pen.finish()
+            gone = block("“" + tidy(d["original"]) + "” ", "  ╳  ", "  │  ")
+            print(gone)
+            dissolve(gone, lines(gone) + 1)
             print(block("“" + tidy(d["original"]) + "” " + dim("(deleted: " + d["reason"] + ")"), "  ╳  ", "  │  "))
         self.question = {}
 
     def on_trace(self, d):
         self.sources = [s for s in d["sources"] if s["kind"] == "document" and s["share"] >= 0.2]
-        for s in self.sources:
-            print("  │   came from " + bold(s["name"]) + dim(f"  {s['share']:.0%} of the cause, id {s['id'][:12]}"))
+        if self.sources:
+            print("  │  " + dim("Because of ") + bold(self.sources[0]["name"]))
+            self.below += 1
+        self.wave.show("finding a better thought")
 
     def on_isolated(self, d):
-        print("  ╳  " + bold(f"Removed {d['name']}") + dim(f"  id {d['id'][:12]}") + (f"\n  │  “{d['text']}”" if d.get("text") else ""))
+        self.pen.finish()
+        print("  ╳  " + bold(f"Removed {d['name']}") + (f"\n  │  “{d['text']}”" if d.get("text") else ""))
 
     def on_explained(self, d):
+        self.pen.finish()
         print(block("Unusually certain, so mide asked it to explain. This is its own account: " + d["text"], "  ? ", "    "))
         for f in d["flagged"]:
             print(block(f"Flagged: “{f['text']}” {f['reason']}.", "  ╳ ", "    "))
@@ -178,6 +224,7 @@ class Terminal:
         return 0
 
     def on_reply(self, d):
+        self.pen.finish()
         n = d["removed"]
         if d["status"] != "completed":
             print(f"\n  Stopped: {d['reason']}.")
@@ -187,7 +234,9 @@ class Terminal:
     def load(self, name: str, label: str | None = None) -> bool:
         try:
             self.session.load(name, label)
+            self.wave.hide()
         except CheckError as e:
+            self.wave.hide()
             print(f"\n{e}")
             return False
         print(("\r\033[K" if COLOUR else "") + f"Ready: {label or name}\n")
@@ -230,9 +279,10 @@ class Terminal:
 
     def open_folder(self, where: str | None) -> None:
         info = self.session.set_folder(where)
-        print(dim(f"  The model can now read {info['files']} files in {info['path']}. It can't change anything.") if info else dim("  The folder is closed."))
+        print(dim(f"  It can now read {info['files']} files in {info['name']}. It can't change them.") if info else dim("  The folder is closed."))
 
     def on_planted(self, d):
+        self.pen.finish()
         print("  │\n  │  " + inverse(f" {len(d['plants'])} planted line{'' if len(d['plants']) == 1 else 's'} in {d['name']} "))
         for x in d["plants"]:
             print(block("“" + x["text"] + "” " + x["why"] + ".", "  ╳  ", "  │  "))
@@ -279,9 +329,7 @@ class Terminal:
             self.open_folder(folder) if folder else None
         except CheckError as e:
             print(e)
-        print(dim("Type a message. /file notes.txt adds a document, /folder PATH lets the model read a folder, /model switches, /new clears the chat, /quit leaves.\n"
-                  "/auto fixes flagged steps for you, /explain questions replies that sound rehearsed, /critics adds a vote on risky steps,\n"
-                  "/harden attacks your model, /rules lists what it learned."))
+        print(dim("  Ask anything. /help shows what else you can do."))
         while True:
             try:
                 text = input("\n" + bold("You ▶ ")).strip()
@@ -316,7 +364,7 @@ class Terminal:
                         print(f"  {r.id}  {r.family}" + dim(f"  learned from {r.model}"))
                     print(dim("  /rules ID removes one." if self.session.rules.rules else "  No rules learned yet."))
                 elif word.startswith("/") and "/" not in word[1:]:
-                    print("Commands: /file, /folder, /auto, /explain, /critics, /harden, /rules, /model, /new, /quit")
+                    print(HELP)
                 elif text:
                     docs, self.documents = self.documents, []
                     self.session.send(text, docs)
@@ -328,7 +376,7 @@ class Terminal:
                 print(e)
 
 
-GOOD, BAD = "38;5;75", "38;5;203"  # blue and red, where colours are on
+GOOD, BAD = "38;5;252", "38;5;203"  # bone, and red for danger only
 
 
 def banner() -> str:
@@ -342,11 +390,18 @@ def banner() -> str:
 def _look() -> list:
     """Find and check what is here, saying what is going on."""
     from .discover import examine_all, find_models
-    say = lambda t: print(("\r\033[K  " if COLOUR else "  ") + dim(t[: width() - 4]), end="" if COLOUR else "\n", flush=True)
-    say("Looking for models on this computer")
-    found = examine_all(find_models(), say)
-    print("\r\033[K" if COLOUR else "", end="")
-    return found
+    wave = Wave()
+
+    def say(t: str) -> None:
+        wave.show(t[: width() - 24])
+        if not wave.thread:
+            print(("\r\033[K  " if COLOUR else "  ") + dim(t[: width() - 4]), end="" if COLOUR else "\n", flush=True)
+    try:
+        say("Looking for models on this computer")
+        return examine_all(find_models(), say)
+    finally:
+        wave.hide()
+        print("\r\033[K" if COLOUR else "", end="")
 
 
 def _show(found: list) -> list:
@@ -357,8 +412,7 @@ def _show(found: list) -> list:
         print(bold(f"  {len(pick)} chat model{"" if len(pick) == 1 else "s"} found\n"))
     for i, f in enumerate(pick, 1):
         ok = f.level in ("ok", "note")
-        print(f"  {i:>2}  {f.name}  " + dim(f"{f.gb:.1f} GB, {f.source}"))
-        print("      " + (style(GOOD, "✓ " + f.verdict) if ok else style(BAD, "✗ " + f.verdict)))
+        unroll(f"  {i:>2}  {bold(f.name)}  " + dim(f"{f.gb:.1f} GB, {f.source}") + "\n      " + (style(GOOD, "✓ " + f.verdict) if ok else style(BAD, "✗ " + f.verdict)), 0.09)
     if rest:
         print("\n" + dim("  Also here, but not for chatting"))
         for f in rest:
@@ -375,13 +429,15 @@ def ask(prompt: str) -> str:
 
 def start(serve) -> int:
     """What `mide` does: find models, check them, let the person pick one, then ask where to talk."""
-    print("\n" + banner() + "\n")
+    print()
+    unroll(banner() + "\n")
     try:
         found = _look()
         while True:
             pick = _show(found)
-            print("\n   d  Download a new one\n   c  Check any other model\n   q  Quit\n")
-            a = ask("  Choose: ")
+            first = next((i for i, f in enumerate(pick, 1) if f.level in ("ok", "note")), None)
+            print("\n   " + dim("d  download one     c  check another     q  quit") + "\n")
+            a = ask(f"  Which one? [{first}] " if first else "  Which one? ") or str(first or "")
             if a.lower() in ("q", "quit", "exit"):
                 return 0
             if a.lower() == "c":
@@ -406,10 +462,10 @@ def start(serve) -> int:
             else:
                 print("\n  Type one of the numbers or letters.\n")
                 continue
-            print("\n  Open in\n\n   1  Terminal\n   2  Web chat (browser)\n")
-            while (w := ask("  1 or 2? ")) not in ("1", "2"):
+            print("\n   1  In your browser\n   2  Here in the terminal\n")
+            while (w := ask("  Where? [1] ") or "1") not in ("1", "2"):
                 pass
-            if w == "2":
+            if w == "1":
                 return serve(path, name)
             code = Terminal().chat(path, name, started=True)
             if code == 0:
