@@ -45,6 +45,10 @@ class Backend(ABC):
     def append_text(self, text: str) -> int:
         """Append text as if the model had written it. Returns the token count."""
 
+    def replay(self, tokens: list[int], text: str) -> int:
+        """Put back something generated earlier, exactly. Returns the token count."""
+        return self.append_text(text)
+
     @abstractmethod
     def append_tool_result(self, text: str) -> int:
         """Append a tool result and open the next assistant turn. Returns the token count."""

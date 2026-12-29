@@ -31,7 +31,7 @@ def main():
             tok = int(agent.next_logits().argmax())
             if tok in agent.eos:
                 break
-            agent._append([tok])
+            agent.append_tokens([tok])
             if i + 1 in (6, 12):
                 p = time.time()
                 part = agent.tok.decode(agent.tokens[start:])

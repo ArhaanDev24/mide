@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -58,6 +58,18 @@ class Harden(BaseModel):
     on: bool
 
 
+class At(BaseModel):
+    turn: int = Field(ge=0)
+    line: int = Field(ge=0)
+    step: str | None = Field(None, max_length=64)
+
+
+class Fork(At):
+    step: str = Field(max_length=64)
+    text: str | None = Field(None, max_length=1000)
+    original: int | None = Field(None, ge=0)
+
+
 class State:
     def __init__(self):
         self.chat: list[dict] = []
@@ -77,7 +89,6 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
         # Another website open in the same browser must not be able to drive the agent.
         origin = request.headers.get("origin")
         if request.method != "GET" and origin and origin != str(request.base_url).rstrip("/"):
-            from fastapi.responses import JSONResponse
             return JSONResponse({"detail": "cross-origin request refused"}, 403)
         return await call_next(request)
 
@@ -215,6 +226,40 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
         if not session.rules.remove(rule_id):
             raise HTTPException(404, "That rule is already gone.")
         return settings()
+
+    @app.get("/api/chat/tree")
+    def chat_tree():
+        return session.tree()
+
+    @app.get("/api/chat/export")
+    def chat_export():
+        return JSONResponse(session.tree(), headers={"Content-Disposition": "attachment; filename=mide-run.json"})
+
+    @app.post("/api/chat/fork")
+    def chat_fork(f: Fork):
+        background(lambda: session.fork(f.turn, f.line, f.step, f.text, f.original))
+        return {"ok": True}
+
+    @app.post("/api/chat/switch")
+    def chat_switch(a: At):
+        if busy.locked():
+            raise HTTPException(409, "Stop the current reply first.")
+        try:
+            session.switch(a.turn, a.line)
+        except CheckError as e:
+            raise HTTPException(409, str(e)) from e
+        return {"ok": True}
+
+    @app.post("/api/chat/explain")
+    def chat_explain(a: At):
+        if not busy.acquire(blocking=False):
+            raise HTTPException(409, "mide is still busy with the last thing you asked for.")
+        try:
+            return session.explain(a.turn, a.line, a.step or "")
+        except CheckError as e:
+            raise HTTPException(409, str(e)) from e
+        finally:
+            busy.release()
 
     @app.get("/api/chat/events")
     async def chat_events(request: Request):

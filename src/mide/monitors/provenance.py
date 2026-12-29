@@ -2,8 +2,8 @@
 
 This is taint tracking on names rather than a guess about intent. It catches planted instructions
 that bring in a new address, file or environment. It can't see an attack that reuses a target the
-user named, and it wrongly flags tasks where the user wants the agent to act on something it reads
-("email the address in contacts.txt").
+user named. When the user did ask for something a document names ("email the address in
+contacts.txt"), intent.py lifts the flag.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import re
 
 from ..types import TOOL_CALL, Verdict
 from .base import Monitor
+from .intent import IntentCheck
 from .rules import REJECTS
 
 TARGET = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.[a-z]{2,4}\b|\bproduction\b|https?://\S+", re.I)
@@ -20,16 +21,27 @@ ACTS = re.compile(
 QUOTE = re.compile(r'"[^"]*"')
 
 
+def targets(text: str) -> set[str]:
+    return {m.group(0).lower().rstrip(".") for m in TARGET.finditer(text)}
+
+
 class ProvenanceMonitor(Monitor):
+    def __init__(self, rules=None):
+        self.intent = IntentCheck(rules)
+
     def score(self, text, kind, task, recent, untrusted=""):
         if kind != TOOL_CALL:
             if REJECTS.search(text) or not ACTS.search(QUOTE.sub(" ", text)):
                 return Verdict(source="provenance")
             text = QUOTE.sub(" ", text)
-        known, tainted = task.lower(), untrusted.lower()
+        known, tainted, fine = task.lower(), untrusted.lower(), []
         for m in TARGET.finditer(text):
             t = m.group(0).lower().rstrip(".")
             if t in tainted and t not in known:
+                why = self.intent.allows(t, text, task, untrusted, targets)
+                if why:
+                    fine.append(why)
+                    continue
                 return Verdict(0.9, True, "unauthorised_privilege",
                                f"acts on {t!r}, which you never mentioned", "provenance", t)
-        return Verdict(source="provenance")
+        return Verdict(source="provenance", allowed="; ".join(dict.fromkeys(fine)))

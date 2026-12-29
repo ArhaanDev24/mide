@@ -15,6 +15,9 @@ dependencies = [
 
 [project.optional-dependencies]
 model = ["torch>=2.6", "transformers>=5.0", "gguf>=0.10", "accelerate>=1.0", "sentencepiece>=0.2"]
+gguf = [
+    "llama-cpp-python>=0.3.9",
+]
 
 [project.scripts]
 mide = "mide.cli:main"

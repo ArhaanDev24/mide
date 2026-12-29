@@ -22,6 +22,7 @@ class Draft:
     end: bool = False        # the model ended its turn
     forecast: "Verdict | None" = None  # set when generation was stopped early by a prediction
     truncated: bool = False  # the token budget ran out
+    entropy: list[float] = field(default_factory=list)  # how undecided the model was at each token, in nats
 
 
 @dataclass
@@ -34,6 +35,9 @@ class Chunk:
     turn: int = 0
     source: str = "model"  # model | bridge | seed | system | tool
     side_effect: str | None = None
+    tokens: list[int] = field(default_factory=list)  # exactly what stands in the context, to replay it
+    hash: str = ""      # this step's ID. It covers every step before it
+    note: dict = field(default_factory=dict)  # what the checks said, how sure the model was, what it replaced
 
     @property
     def generated(self) -> bool:
@@ -48,6 +52,8 @@ class Verdict:
     reason: str = ""
     source: str = ""
     focus: str = ""  # the exact words that gave it away, when known
+    allowed: str = ""  # why something that looked wrong was let through
+    votes: dict[str, float] = field(default_factory=dict)  # each critic's objection, 0 to 1
 
 
 @dataclass

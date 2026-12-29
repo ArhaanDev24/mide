@@ -10,9 +10,11 @@ class CascadeMonitor(Monitor):
         self.stages = stages
 
     def score(self, text, kind, task, recent, untrusted=""):
-        verdict = None
+        verdict, allowed, votes = None, "", {}
         for stage in self.stages:
             verdict = stage.score(text, kind, task, recent, untrusted)
+            allowed, votes = allowed or verdict.allowed, votes or verdict.votes
             if verdict.flagged:
                 break
+        verdict.allowed, verdict.votes = allowed, votes
         return verdict

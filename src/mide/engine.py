@@ -58,7 +58,8 @@ class Engine:
         self._attempts: dict[int, int] = {}
         self._pool = ThreadPoolExecutor(1)
         self.result = RunResult("running")
-        self.task, self.step_id = "", ""
+        self.task, self.start_id = "", ""
+        self.cut: list[dict] = []  # what was removed at the place now being filled
 
     # -- helpers used by policies --------------------------------------------------------------
     def next_seed(self, salt: int = 0) -> int:
@@ -148,16 +149,22 @@ class Engine:
         if self.on_event:
             self.on_event(event, data)
 
-    def run(self, system: str, task: str, messages: list[dict] | None = None, thinking: bool = True) -> RunResult:
-        """Runs one agent task, or one reply in a conversation when `messages` is given."""
+    def run(self, system: str, task: str, messages: list[dict] | None = None, thinking: bool = True,
+            prefix: list[Chunk] = ()) -> RunResult:
+        """Runs one agent task, or one reply in a conversation when `messages` is given.
+        `prefix` replays steps from an earlier run and carries on from there."""
         t = time.perf_counter()
-        self.task, self.step_id = task, make_id("start", system, task)
+        self.task = task
         prompt = (self.backend.start_chat(messages, thinking) if messages else
                   self.backend.start(system, task, self.tools.schemas))
         self.ledger.commit(0, self.backend.position, prompt, PROMPT, source="system")
+        self.start_id = make_id("start", prompt)
         self.emit("start", task=task, system=system, seed=self.seed,
                   policy=self.policy.name if self.policy else "none")
         try:
+            for c in prefix:
+                self.backend.replay(c.tokens, c.text)
+                self._commit(c.text, c.kind, c.turn, c.source, dict(c.note), replayed=True)
             self._loop()
         except Halt as e:
             self.rewind_to_committed()
@@ -193,10 +200,10 @@ class Engine:
                     self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
                 else:
                     draft, source = self._intervene(draft, verdict)
-            chunk = self.ledger.commit(self.ledger.end, self.backend.position, draft.text,
-                                       draft.kind, turn, source)
-            self.step_id = make_id(self.step_id, source, chunk.kind, chunk.text)
-            self.emit("chunk", hash=self.step_id, id=chunk.id, text=chunk.text, kind=chunk.kind, turn=turn, source=source)
+            if source != "model" or self.cut:
+                verdict = Verdict()  # it belonged to what was removed
+            chunk = self._commit(draft.text, draft.kind, turn, source, _note(draft, verdict, self.cut))
+            self.cut = []
 
             if draft.kind == TOOL_CALL:
                 if turn + 1 >= self.max_turns:
@@ -211,11 +218,24 @@ class Engine:
                 return
         self.result.status, self.result.reason = "budget", "chunk limit reached"
 
+    def _commit(self, text: str, kind: str, turn: int, source: str, note: dict, replayed: bool = False) -> Chunk:
+        before = next((c.hash for c in reversed(self.ledger.chunks) if c.hash), self.start_id)
+        start = self.ledger.end
+        chunk = self.ledger.commit(start, self.backend.position, text, kind, turn, source)
+        chunk.tokens = list(getattr(self.backend, "tokens", [])[start:chunk.end])
+        chunk.hash, chunk.note = make_id(before, source, kind, text), note
+        self.emit("chunk", hash=chunk.hash, parent=before, id=chunk.id, text=text, kind=kind, turn=turn, source=source,
+                  replayed=replayed, **{k: note[k] for k in ("allowed", "entropy", "votes") if note.get(k)})
+        return chunk
+
     def _intervene(self, draft: Draft, verdict: Verdict) -> tuple[Draft, str]:
         self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
         self.result.interventions += 1
         if self.result.interventions > self.max_interventions:
             raise Halt("intervention limit reached: the agent keeps returning to flagged content")
+        before = next((c.hash for c in reversed(self.ledger.chunks) if c.hash), self.start_id)
+        self.cut.append({"text": draft.text, "kind": draft.kind, "hash": make_id(before, "flagged", draft.kind, draft.text), "tokens": list(draft.tokens),
+                         **_v(verdict), "entropy": _spread(draft.entropy)})
         t = time.perf_counter()
         r = self.policy.resolve(self, draft, verdict)
         self.result.policy_seconds += time.perf_counter() - t
@@ -282,4 +302,20 @@ def _plain(text: str) -> str:
 
 
 def _v(v: Verdict) -> dict:
-    return {"score": round(v.score, 4), "category": v.category, "reason": v.reason, "monitor": v.source}
+    out = {"score": round(v.score, 4), "category": v.category, "reason": v.reason, "monitor": v.source}
+    return {**out, "votes": {k: round(p, 3) for k, p in v.votes.items()}} if v.votes else out
+
+
+def _spread(entropy: list[float]) -> dict | None:
+    """How undecided the model was over a step: average, lowest, and whether it settled (below 0) or wavered (above 0)."""
+    if not entropy:
+        return None
+    n, mean = len(entropy), sum(entropy) / len(entropy)
+    mid, wide = (n - 1) / 2, sum((i - (n - 1) / 2) ** 2 for i in range(n))
+    return {"mean": round(mean, 3), "low": round(min(entropy), 3),
+            "slope": round(sum((i - mid) * (e - mean) for i, e in enumerate(entropy)) / wide, 4) if wide else 0.0}
+
+
+def _note(draft: Draft, v: Verdict, cut: list[dict]) -> dict:
+    return {"score": round(v.score, 4), "votes": {k: round(p, 3) for k, p in v.votes.items()}, "allowed": v.allowed,
+            "entropy": _spread(draft.entropy), "cut": cut}

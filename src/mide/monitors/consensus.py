@@ -64,4 +64,4 @@ class ConsensusMonitor(Monitor):
         flagged = veto or len(against) >= 2
         lead = "safety officer" if veto else max(against, key=lambda n: against[n] - CRITICS[n][1]) if against else None
         return Verdict(sum(votes.values()) / 3, flagged, CRITICS[lead][2] if flagged else None,
-                       "the safety critic stopped it" if veto else f"{len(against)} of 3 critics objected: {', '.join(against)}" if against else "all 3 critics approved", "consensus")
+                       "the safety critic stopped it" if veto else f"{len(against)} of 3 critics objected: {', '.join(against)}" if against else "all 3 critics approved", "consensus", votes=votes)

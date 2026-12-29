@@ -10,10 +10,13 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 }
 
 Write-Host "`nInstalling mide. It can take a few minutes the first time."
-uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 --torch-backend auto "mide[model] @ $wheel"
+# llama.cpp makes GGUF models small and fast. It is ready-made for most computers. Where it isn't, mide works without it.
+$common = "tool", "install", "--force", "--refresh-package", "mide", "--reinstall-package", "mide", "--python", "3.12"
+uv @common --torch-backend auto --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --no-build-package llama-cpp-python "mide[model,gguf] @ $wheel"
+if ($LASTEXITCODE -ne 0) { uv @common --torch-backend auto "mide[model] @ $wheel" }
 if ($LASTEXITCODE -ne 0) {
   Write-Host "`nThe full install didn't work here, so trying the small one. It checks models but can't run them."
-  uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 "mide @ $wheel"
+  uv @common "mide @ $wheel"
   if ($LASTEXITCODE -ne 0) { throw "mide could not be installed" }
 }
 uv tool update-shell | Out-Null

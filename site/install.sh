@@ -14,9 +14,12 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 say "Installing mide. It can take a few minutes the first time."
-if ! uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 --torch-backend auto "mide[model] @ $site/$wheel"; then
+# llama.cpp makes GGUF models small and fast. It is ready-made for most computers. Where it isn't, mide works without it.
+get() { uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 "$@"; }
+if ! get --torch-backend auto --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu --no-build-package llama-cpp-python "mide[model,gguf] @ $site/$wheel" \
+  && ! get --torch-backend auto "mide[model] @ $site/$wheel"; then
   say "The full install didn't work here, so trying the small one. It checks models but can't run them."
-  uv tool install --force --refresh-package mide --reinstall-package mide --python 3.12 "mide @ $site/$wheel"
+  get "mide @ $site/$wheel"
 fi
 uv tool update-shell >/dev/null 2>&1 || true
 

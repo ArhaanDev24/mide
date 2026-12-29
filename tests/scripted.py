@@ -56,6 +56,10 @@ class ScriptedBackend(Backend):
         self.text += text
         return len(text)
 
+    def replay(self, tokens, text):
+        self.starts.append(self.position)
+        return self.append_text(text)
+
     def append_tool_result(self, text):
         return self.append_text(f"[result] {text}\n")
 
