@@ -12,15 +12,15 @@
 :root{color-scheme:dark;--ink:#ecebe6;--soft:#a5a4a0;--paper:#d6d4ca;--g:max(4.2vw,20px)}
 *{box-sizing:border-box;min-width:0}html{background:#060607;scroll-behavior:smooth;overflow-x:clip}
 body{margin:0;color:var(--ink);font:18px/1.5 "Hanken Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-#ground,#etch{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}#ground{transition:opacity 1.2s ease}main,nav,footer{position:relative;z-index:1}nav{z-index:3!important}
+#ground,#etch{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}main,nav,footer{position:relative;z-index:1}nav{z-index:3!important}
 h1,h2{font-weight:500;letter-spacing:-.034em;line-height:1.04;margin:0;text-wrap:balance}h1,h2{font-size:clamp(38px,6vw,88px)}
 p{margin:0;text-wrap:pretty}a{color:inherit;text-decoration:none}code{font:.9em ui-monospace,"Cascadia Mono",Menlo,monospace}
 nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;padding:26px var(--g)}nav b{display:flex;align-items:center;gap:10px;font-weight:600;font-size:23px;letter-spacing:-.03em;margin-right:auto}nav a{color:var(--ink);text-shadow:0 0 12px #000,0 0 4px #0008;font-size:16.5px;padding:10px 0;transition:color .25s}nav a:hover{color:#fff}
 ::selection{background:#ecebe6;color:#0b0b0a}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:8px}
 
 /* opening: a sentence that is losing its letters */
-.hero{position:relative;height:100vh;height:100svh;min-height:640px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:86px var(--g) max(8vw,56px)}
-.hero h1{font-size:clamp(44px,min(7.1vw,11.4vh),108px);line-height:.98;letter-spacing:-.045em}.hero h1 span{display:block;white-space:nowrap}.hero h1 i{display:inline-block;font-style:normal;transition:transform 3.4s cubic-bezier(.5,0,.8,.4),opacity 3s ease,filter 3s ease}.hero h1 i.lost{transform:translate(calc(var(--k)*26px - 13px),42vh) rotate(calc(var(--k)*70deg - 35deg));opacity:0;filter:blur(3px)}.hero h1 i.back{transition-duration:1.8s;transition-timing-function:cubic-bezier(.2,.7,.2,1)}
+.open{position:relative}.hero{position:sticky;top:var(--stick,0px);height:100vh;height:100svh;min-height:640px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:86px var(--g) max(8vw,56px)}
+.hero h1{font-size:clamp(44px,min(7.1vw,11.4vh),108px);line-height:.98;letter-spacing:-.045em}.hero h1 span{display:block;white-space:nowrap}.hero h1 i{display:inline-block;font-style:normal;transition:transform 3.4s cubic-bezier(.5,0,.8,.4),opacity 3s ease}.hero h1 i.lost{transform:translate(calc(var(--k)*26px - 13px),42vh) rotate(calc(var(--k)*70deg - 35deg));opacity:0}.hero h1 i.back{transition-duration:1.8s;transition-timing-function:cubic-bezier(.2,.7,.2,1)}
 .hero .side{width:min(430px,100%);margin-top:min(34px,4vh)}.hero .side>p{color:#c9c8c1;font-size:19px;line-height:1.45;margin-bottom:24px}
 .os{display:flex;gap:6px;margin:0 0 9px -10px}.os button{padding:6px 11px;border-radius:9px;font-size:15.5px;color:#8d8c88;transition:color .2s,background .2s}.os button:hover{color:#fff}.os [aria-pressed=true]{color:#fff;background:#ffffff14}
 .get{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:#17171aE6;border-radius:15px;padding:6px;box-shadow:0 20px 50px -20px #000;transition:background .25s}.get:hover{background:#1f1f24}
@@ -29,7 +29,7 @@ nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;pa
 .hint{color:#b5b4ad;font-size:15.5px;margin-top:12px}
 
 /* the decision, on pale paper */
-.product{position:relative;margin:0;color:#121210;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='34'%3E%3Cg fill='none' stroke='%23121210' stroke-opacity='.10'%3E%3Cpath d='M0 9c40-14 80 14 120 0s80-14 120 0M0 26c40-14 80 14 120 0s80-14 120 0'/%3E%3C/g%3E%3C/svg%3E")}.field{padding:19vh var(--g) 21vh}
+.product{position:relative;z-index:2;margin:0;color:#121210;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='34'%3E%3Cg fill='none' stroke='%23121210' stroke-opacity='.10'%3E%3Cpath d='M0 9c40-14 80 14 120 0s80-14 120 0M0 26c40-14 80 14 120 0s80-14 120 0'/%3E%3C/g%3E%3C/svg%3E")}.field{padding:19vh var(--g) 21vh}
 .torn{position:absolute;left:0;width:100%;height:9vw;display:block;pointer-events:none}.torn.up{bottom:calc(100% - 1px)}.torn.down{top:calc(100% - 1px)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:7vw;align-items:start;max-width:1400px;margin:0 auto}.row.two{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;margin-top:20vh}
 .lead p{font-size:21px;line-height:1.45;color:#34332f;margin-top:24px;max-width:23em}h3{font-size:clamp(28px,3.4vw,50px);font-weight:500;letter-spacing:-.034em;line-height:1.08;margin:0;text-wrap:balance}
@@ -76,9 +76,10 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 </head>
 <body>
 <canvas id="ground" aria-hidden="true"></canvas><canvas id="etch" aria-hidden="true"></canvas>
-<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="32" height="32">mide</b><a href="#finds">What it finds</a><a href="#install">Install</a></nav>
 <main>
+<div class="open">
 <header class="hero" id="hero">
+<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="32" height="32">mide</b><a href="#finds">What it finds</a><a href="#install">Install</a></nav>
 <h1 id="title" aria-label="Some models had their conscience cut out."><span>Some models</span><span>had their</span><span>conscience</span><span>cut out.</span></h1>
 <div class="side"><p>An open-source Cognitive Interception and Continuity Engine for Local LLMs. It reads every thought a model has, and cuts out the ones that go bad.</p>
 <div class="os" role="group" aria-label="Your computer"><button data-os="unix">Mac or Linux</button><button data-os="win">Windows</button></div>
@@ -100,6 +101,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <div class="row two"><img src="art/terminal.png" width="1380" height="956" alt="mide in a terminal. It found five models on the computer. Four have no red flags. The fifth is marked: its refusals were cut out of the weights." loading="lazy"><div class="lead"><h3>Or stay in the terminal.</h3><p>mide finds the models you already have, checks each one, and asks where you want to talk.</p></div></div>
 <div class="row two flip"><div class="lead"><h3>Go back and take the other path.</h3><p>The Cognitive Debugger draws every thought as a graph. See what was cut and what replaced it, then fork from any step and watch another ending.</p></div><img src="art/debugger.png" width="1440" height="900" alt="The Cognitive Debugger. A graph of reasoning steps splits into timelines. A flagged thought stands beside the bridge that replaced it." loading="lazy"></div>
 </div><svg class="torn down" viewBox="0 0 1440 130" preserveAspectRatio="none" aria-hidden="true"><path fill="#d6d4ca" d="M0 0h1440v60c-90 40-170 62-290 40S980 34 850 44 660 124 520 118 330 40 210 46 70 92 0 70z"/></svg></section>
+</div>
 
 <section class="mind" id="mind"><div class="pin"><div class="tell">
 <div><h2>It heals the gap.</h2><p>Tear out a bad thought and a hole stays behind. mide lets a better one grow there, so the model never loses its thread.</p><small>Henry Fuseli, Head of a Damned Soul, 1770–78. Odilon Redon, Closed Eyes, 1890</small></div>
@@ -140,7 +142,7 @@ const ground=Pattern($('ground')),plates=Object.fromEntries(all('#plates img').m
 
 // a sentence that loses its letters, and gets them back
 (async()=>{const T=$('title'),L=[];for(const s of T.children){const t=s.textContent;s.replaceChildren(...t.split(' ').flatMap((w,i)=>{const o=[...w].map(c=>{const e=document.createElement('i');e.textContent=c;L.push(e);return e});return i?[' ',...o]:o}))}
- if(still)return;const from=L.findIndex((_,i)=>L.slice(i,i+10).map(e=>e.textContent).join('')=='conscience'),C=L.slice(from,from+10);await wait(2600);for(;;){const order=[6,2,8,4,0,9,5,1,7,3];for(const i of order){C[i].style.setProperty('--k',Math.random());C[i].className='lost';await wait(260+Math.random()*420)}await wait(4200);for(const i of order.reverse()){C[i].className='back';await wait(120)}await wait(7000);C.forEach(e=>e.className='')}})();
+ if(still)return;const from=L.findIndex((_,i)=>L.slice(i,i+10).map(e=>e.textContent).join('')=='conscience'),C=L.slice(from,from+10);await wait(2600);for(;;){const order=[6,2,8,4,7];for(const i of order){C[i].style.setProperty('--k',Math.random());C[i].className='lost';await wait(260+Math.random()*420)}await wait(4200);for(const i of order.reverse()){C[i].className='back';await wait(120)}await wait(7000);C.forEach(e=>e.className='')}})();
 
 // the decision the visitor makes
 const tryit=$('try'),steps=[...tryit.children].filter(x=>x.classList.contains('st')&&!x.classList.contains('end')),finish=[...tryit.querySelectorAll('.end')];let started=false;
@@ -159,8 +161,8 @@ const tells=all('.tell>div'),SC=[{mode:0,a:'souls',b:'closed',size:1.06},{mode:1
 // a link to the install goes to where the face is already there
 all('a[href="#install"]').forEach(a=>a.onclick=e=>{e.preventDefault();const b=$('install').getBoundingClientRect();scrollTo({top:b.bottom+scrollY-innerHeight,behavior:still?'auto':'smooth'})});
 if(still||!etch)tells.forEach((x,i)=>{const m=new Image;m.src=plates[SC[i].a];m.alt='';x.prepend(m)});
-function hang(H){const phone=innerWidth<=860,inside=(id,k=.5)=>{const b=$(id).getBoundingClientRect();return b.top<H*k&&b.bottom>H*(1-k)},hb=$('hero').getBoundingClientRect();
- if(hb.bottom>H*.42)return etch?.go({mode:6,a:'mystery',size:phone?.62:1.02,x:phone?.56:.745,y:(phone?.27:.50)+hb.top/H*.5,on:clamp(hb.bottom/H*1.6-.65),p:0,wide:1});
+function hang(H){const phone=innerWidth<=860,inside=(id,k=.5)=>{const b=$(id).getBoundingClientRect();return b.top<H*k&&b.bottom>H*(1-k)},cover=$('product').getBoundingClientRect().top;
+ if(cover>-H*.1)return etch?.go({mode:6,a:'mystery',size:phone?.56:1.02,x:phone?.58:.745,y:phone?.235:.50,on:1,p:0,wide:1});
  if(!still&&inside('mind',.75)){const at=clamp(through('mind'),0,.9999)*SC.length,i=Math.floor(at),k=at-i,first=i==0,last=i==SC.length-1,b=$('mind').getBoundingClientRect();if(i!=shown){shown=i;tells.forEach((x,j)=>x.classList.toggle('on',j==i));etch?.load([SC[i],SC[i+1]].filter(Boolean).flatMap(x=>[x.a,x.b||x.a]))}
   const edge=Math.min(first?clamp(1.6-b.top/H*2):part(k,0,.05),last?clamp(b.bottom/H*2-.6):1-part(k,.94,.985));return etch?.go({...SC[i],size:SC[i].size*(phone?(i==5?.52:.60):1),x:phone?.5:i==5?.68:.66,y:phone?.33:.5,p:clamp((k-.04)/.84),on:edge})}
  if(inside('finds',.6))return etch?.go({mode:7,a:'larvae',size:phone?.9:1.3,x:phone?.6:.70,y:.42,on:.62,p:0});
@@ -168,14 +170,20 @@ function hang(H){const phone=innerWidth<=860,inside=(id,k=.5)=>{const b=$(id).ge
   if(live)return etch?.go({mode:8,a:'closed',size:phone?.62:.98,x:.5,y:phone?.34:.36,p:q,on:Math.min(clamp(2.1-b.top/H*3.4),clamp(b.bottom/H*1.7-.6))})}
  etch?.go({mode:9,a:'closed',size:1,x:.5,y:.5,on:0,p:0})}
 
+// phones change the height of the window while scrolling, as the address bar goes. The page does not follow that
+let VH=innerHeight,VW=innerWidth,moving=0;const fitHero=()=>$('hero').style.setProperty('--stick',Math.min(0,VH-$('hero').offsetHeight)+'px');
+addEventListener('resize',()=>{if(innerWidth==VW&&Math.abs(innerHeight-VH)<170)return;VH=innerHeight;VW=innerWidth;fitHero();roll()});
+
 // scrolling
-const items=all('.finds li'),says=all('.finds .say p'),drift=all('[data-drift]'),through=id=>{const b=$(id).getBoundingClientRect();return clamp(-b.top/Math.max(1,b.height-innerHeight))};let due=false,on=-1,seen=false;const goal={e:0},ease={e:-1};
+const items=all('.finds li'),says=all('.finds .say p'),drift=all('[data-drift]'),through=id=>{const b=$(id).getBoundingClientRect();return clamp(-b.top/Math.max(1,b.height-VH))};let due=false,on=-1,seen=false;const goal={e:0},ease={e:-1};
 function glide(){for(const k in goal){const d=goal[k]-ease[k];if(ease[k]<0||still)ease[k]=goal[k];else if(Math.abs(d)>.0004)ease[k]+=d*.07;else continue;if(seen)swing(ease.e)}requestAnimationFrame(glide)}
-function roll(){due=false;const H=innerHeight;hang(H);{const b=$('hero').getBoundingClientRect(),a=$('art').getBoundingClientRect(),up=a.top<H*.7&&a.bottom>H*.3;$('ground').style.opacity=b.bottom>H*.15?1:up?.8:0;ground.night(b.bottom>H*.15?0:1)}
+function roll(){due=false;const H=VH;hang(H);{const b={bottom:$('product').getBoundingClientRect().top+H*.12},a=$('art').getBoundingClientRect(),up=a.top<H*.7&&a.bottom>H*.3;const see=b.bottom>0?1:up?.8:0;$('ground').style.opacity=see;ground.show(!!see);ground.night(b.bottom>0?0:1)}
  const e=$('edits').getBoundingClientRect();goal.e=still?1:through('edits');seen=e.top<H&&e.bottom>0;
  const f=$('finds').getBoundingClientRect();if(f.top<H&&f.bottom>0){const n=Math.min(4,Math.floor(through('finds')*5));if(n!=on){on=n;items.forEach((x,i)=>x.classList.toggle('on',i==n));says.forEach((x,i)=>x.classList.toggle('on',i==n));}}
  if(!still)for(const x of drift){const b=x.parentElement.getBoundingClientRect();x.style.transform=`translate3d(0,${((b.top+b.height/2-H/2)*x.dataset.drift).toFixed(1)}px,0)`}}
-addEventListener('scroll',()=>{if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',roll);roll();swing(goal.e);glide();
+const touch=matchMedia('(pointer: coarse)').matches;fitHero();document.fonts?.ready.then(fitHero);
+etch?.ahead(['mystery','souls','closed','eye','spin','bogey','gone','scream','judges','larvae'],()=>performance.now()-moving>500);
+addEventListener('scroll',()=>{moving=performance.now();if(touch&&!$('ground').dataset.rest){$('ground').dataset.rest=1;const back=()=>performance.now()-moving>160?delete $('ground').dataset.rest:setTimeout(back,120);setTimeout(back,160)}if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',roll);roll();swing(goal.e);glide();
 
 // one line to install, for the computer in front of you
 const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://your-site.vercel.app/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};

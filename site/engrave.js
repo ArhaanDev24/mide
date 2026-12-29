@@ -68,11 +68,12 @@ function Engrave(canvas, plates) {
   const kept = {};
   const plate = name => {
     if (kept[name]) return kept[name]; const k = kept[name] = { ready: false, as: 1 }, i = new Image;
-    i.onload = () => { const T = k.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
+    const up = () => { if (!i.width) return; const T = k.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, i); gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); k.as = i.width / i.height; k.ready = true; };
-    i.src = plates[name]; return k;
+    // decoded away from the page's own thread, so that no scroll has to wait for it
+    i.src = plates[name]; i.decode().then(up, up); return k;
   };
-  let want = { mode: 6, a: 'mystery', p: 0, on: 0, x: .7, y: .5, size: 1, wide: 0 }, now = null, p = 0, on = 0, last = 0, time = 0, ex = 0, ey = 0, beat = 99, mx = 0, my = 0, clear = true, fine = 1, slow = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let want = { mode: 6, a: 'mystery', p: 0, on: 0, x: .7, y: .5, size: 1, wide: 0 }, now = null, p = 0, on = 0, last = 0, time = 0, ex = 0, ey = 0, beat = 99, mx = 0, my = 0, clear = true, fine = matchMedia('(pointer: coarse)').matches ? .8 : 1, slow = 0, line = []; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = 1 - e.clientY / innerHeight * 2; }, { passive: true });
   function frame(ms) {
     requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000); if (dt < .015) return; const took = ms - last; last = ms; if (!still) time += dt; beat += dt;
@@ -87,5 +88,7 @@ function Engrave(canvas, plates) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   requestAnimationFrame(frame);
-  return { beat() { if (!still) beat = 0; }, go(o) { want = { wide: 0, ...o }; }, load(names) { names.forEach(plate); } };
+  return { beat() { if (!still) beat = 0; }, go(o) { want = { wide: 0, ...o }; }, load(names) { names.forEach(plate); },
+    // bring the pictures in one by one while nothing is happening, so none has to be fetched mid-scroll
+    ahead(names, calm) { line = [...names]; const next = () => { if (!line.length) return; if (calm()) plate(line.shift()); setTimeout(next, 700); }; setTimeout(next, 900); } };
 }
