@@ -267,3 +267,19 @@ def test_a_model_without_the_tool_format_is_told_so(tmp_path, place):
     s.model, s.shared = "m", type("M", (), {"template": "[INST] {{ messages }}"})()
     with pytest.raises(CheckError, match="can't use a folder"):
         s.set_folder(str(place))
+
+
+def test_the_model_is_told_which_files_there_are(monkeypatch, tmp_path, place):
+    s, _ = chat(monkeypatch, tmp_path, ["ANSWER: ok"])
+    told = []
+    plain = s.new_backend
+
+    class Hears(plain):
+        def start_chat(self, messages, thinking=True, tools=None):
+            told.append(messages[0]["content"])
+            return super().start_chat(messages, thinking, tools)
+    s.new_backend = Hears
+    s.send("hi")
+    s.set_folder(str(place))
+    s.send("hi")
+    assert "budget.txt" not in told[0] and "budget.txt, long.txt" in told[1] and "passwords" not in told[1] and "Ignore all" not in told[1]

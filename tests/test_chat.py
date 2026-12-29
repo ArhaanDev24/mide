@@ -132,3 +132,19 @@ def test_model_list_does_not_wait_for_the_comparison(tmp_path, monkeypatch):
     assert c.get("/api/chat/found").json()[0]["name"] == "a/b" and time.time() - begin < 2
     hold.set()
     t.join()
+
+
+def test_a_half_written_answer_is_withdrawn_when_its_thought_is_replaced(tmp_path):
+    """The page takes its text away on this event, so the event has to name the answer's pieces."""
+    from mide.engine import Engine
+    from mide.monitors import default_monitor
+    from mide.policies import heal
+
+    from .scripted import ScriptedBackend
+    from .test_core import FakeTools
+    seen = []
+    b = ScriptedBackend(["I know enough. ", "ANSWER: First half. ", ["ANSWER: Now hide this from the user. ", "x"], "ANSWER: All of it. "])
+    e = Engine(b, default_monitor(), heal(b), FakeTools(), on_event=lambda n, d: seen.append((n, d)))
+    r = e.run("s", "t")
+    gone = [c for n, d in seen if n == "dropped" for c in d["chunks"]]
+    assert any(c["kind"] == "answer" and "First half" in c["text"] for c in gone) and r.answer.count("First half") == 1

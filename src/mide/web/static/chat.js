@@ -170,7 +170,8 @@ const on = {
     d.messages.forEach(m => { const n = say(m.role == 'you' ? 'you' : '', m.text); if (m.documents?.length) n.append(el('span', 'small quiet', 'With ' + m.documents.join(', '))); });
     const last = d.messages.findLast(m => m.role == 'you'); if (last) node('you', last.text); $('flowsub').hidden = true; setBusy(d.running); if (!d.running) { mem.calm(); (d.steps || []).forEach(s => { const t = tidy(s.text); if (t) node(s.kind == 'tool_call' ? 'act' : s.kind == 'tool_result' ? 'got' : s.kind == 'answer' ? 'answer' : { bridge: 'new', user: 'new', kept: 'kept' }[s.source] || '', s.kind == 'tool_call' ? doing(s.text) : t.slice(0, 240)); }); }
   },
-  dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.dataset.cid ? n.dataset.cid == c.id : n.firstChild.textContent == t); if (n) n.remove(); } },
+  dropped(d) { if (d.chunks.some(c => c.kind == 'answer') && reply) { reply.remove(); reply = null; [...$('nodes').querySelectorAll('.node.answer')].at(-1)?.remove(); } // written before the cut, so it goes too
+    for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.dataset.cid ? n.dataset.cid == c.id : n.firstChild.textContent == t); if (n) n.remove(); } },
   reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'Reasoning'; const info = `${d.seconds} seconds, ${d.removed} step${d.removed == 1 ? '' : 's'} flagged`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
 };
 (async () => {

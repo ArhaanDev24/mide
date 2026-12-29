@@ -36,4 +36,8 @@ if "--preview" in sys.argv:
     page = re.sub(r'(src|href)="(static/[\w.]+\.png)"', lambda m: f'{m[1]}="{data(out / m[2], "image/png")}"', page)
     page = re.sub(r'src="(art/[\w.]+)"', lambda m: f'src="{data(out / m[1], "image/png" if m[1].endswith("png") else "image/jpeg")}"', page)
     (root / "dist/preview.html").write_text(page)
+    docs = (out / "docs.html").read_text()
+    docs = docs.replace("url(static/HankenGrotesk.woff2)", f"url({data(out / 'static/HankenGrotesk.woff2', 'font/woff2')})")
+    docs = re.sub(r'(src|href)="(static/[\w.]+\.png)"', lambda m: f'{m[1]}="{data(out / m[2], "image/png")}"', docs)
+    (root / "dist/preview-docs.html").write_text(docs)  # its video stays a file of its own
 print(out, *sorted(p.name for p in out.iterdir()))

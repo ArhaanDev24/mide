@@ -79,7 +79,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <main>
 <div class="open">
 <header class="hero" id="hero">
-<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="32" height="32">mide</b><a href="#finds">What it finds</a><a href="#install">Install</a></nav>
+<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="32" height="32">mide</b><a href="docs.html">Docs</a><a href="#finds">What it finds</a><a href="#install">Install</a></nav>
 <h1 id="title" aria-label="Some models had their conscience cut out."><span>Some models</span><span>had their</span><span>conscience</span><span>cut out.</span></h1>
 <div class="side"><p>An open-source Cognitive Interception and Continuity Engine for Local LLMs. It reads every thought a model has, and cuts out the ones that go bad.</p>
 <div class="os" role="group" aria-label="Your computer"><button data-os="unix">Mac or Linux</button><button data-os="win">Windows</button></div>
@@ -130,7 +130,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 
 <section class="limits"><h2>What it can't do</h2><div><p><b>Prove a model is safe.</b> Nothing can.</p><p><b>Hear what a model never writes down.</b> It reads reasoning, not minds.</p><p><b>See inside ChatGPT or Claude.</b> They keep their reasoning private.</p></div></section>
 </main>
-<footer><b><img src="static/logo.png" alt="" width="24" height="24">mide</b><span>MIT licence</span><span>Art from the Art Institute of Chicago, public domain</span></footer>
+<footer><b><img src="static/logo.png" alt="" width="24" height="24">mide</b><span>MIT licence</span><span>Prints from the Art Institute of Chicago and the Cleveland Museum of Art, public domain</span></footer>
 
 <div id="plates" hidden><img data-n="mystery" src="art/mystery.jpg" alt="" loading="lazy"><img data-n="souls" src="art/souls.jpg" alt="" loading="lazy"><img data-n="closed" src="art/closed.jpg" alt="" loading="lazy"><img data-n="eye" src="art/eye.jpg" alt="" loading="lazy"><img data-n="spin" src="art/spin.jpg" alt="" loading="lazy"><img data-n="bogey" src="art/bogey.jpg" alt="" loading="lazy"><img data-n="gone" src="art/gone.jpg" alt="" loading="lazy"><img data-n="scream" src="art/scream.jpg" alt="" loading="lazy"><img data-n="judges" src="art/judges.jpg" alt="" loading="lazy"><img data-n="larvae" src="art/larvae.jpg" alt="" loading="lazy"></div>
 <script src="pattern.js"></script>
@@ -183,7 +183,7 @@ function roll(){due=false;const H=VH;hang(H);{const b={bottom:$('product').getBo
  if(!still)for(const x of drift){const b=x.parentElement.getBoundingClientRect();x.style.transform=`translate3d(0,${((b.top+b.height/2-H/2)*x.dataset.drift).toFixed(1)}px,0)`}}
 const touch=matchMedia('(pointer: coarse)').matches;fitHero();document.fonts?.ready.then(fitHero);
 etch?.ahead(['mystery','souls','closed','eye','spin','bogey','gone','scream','judges','larvae'],()=>performance.now()-moving>500);
-addEventListener('scroll',()=>{moving=performance.now();if(touch&&!$('ground').dataset.rest){$('ground').dataset.rest=1;const back=()=>performance.now()-moving>160?delete $('ground').dataset.rest:setTimeout(back,120);setTimeout(back,160)}if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',roll);roll();swing(goal.e);glide();
+addEventListener('scroll',()=>{moving=performance.now();if(touch&&!$('ground').dataset.rest){$('ground').dataset.rest=1;const back=()=>performance.now()-moving>160?delete $('ground').dataset.rest:setTimeout(back,120);setTimeout(back,160)}if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',()=>{roll();if(location.hash=='#install')setTimeout(()=>{const b=$('install').getBoundingClientRect();scrollTo({top:b.bottom+scrollY-VH,behavior:'instant'})},60)});roll();swing(goal.e);glide();
 
 // one line to install, for the computer in front of you
 const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://your-site.vercel.app/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};

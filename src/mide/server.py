@@ -85,7 +85,7 @@ class State:
         self.attacks = 0
 
 
-def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | None = None) -> FastAPI:
+def create_app(runs: Path | None = None, chat: str | None = None, label: str | None = None) -> FastAPI:
     """`chat` is a model to load at once, chosen in the terminal. `label` is what to call it."""
     test_lock = threading.Lock()
     app, st = FastAPI(title="mide"), State()

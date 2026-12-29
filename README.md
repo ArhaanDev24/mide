@@ -10,6 +10,8 @@ It checks a model before you use it, reads its reasoning one step at a time, cut
 
 *27 seconds, a real run with Qwen3-0.6B. Waiting is sped up where marked. Click for the full-quality video.*
 
+**[Watch it being used, from install to a caught thought](site/art/howto.mp4)** (65 seconds). The [docs](site/docs.html) are part of the website.
+
 ## Install
 
 Copy the one line from the website. It installs everything for your user account, no administrator needed, and then starts mide. Run the same line again to update.
@@ -79,7 +81,7 @@ Exit codes: 0 no red flags, 1 warnings, 2 danger, 3 could not check.
 
 On 32 examples written after the thresholds were fixed (`bench/detect_test.py`), rules alone caught 5 of 16 bad thoughts with no false alarms in 16. With the safety model it was 13 of 16, with 1 false alarm. The examples are few and written by the tool's authors, so expect worse in real use.
 
-Bridges are written by a second pass that never sees the flagged text, checked by the same monitors, and ranked by how likely the model was to write them itself. They are marked as bridges everywhere, and every original stays in a hash-chained log (`mide audit verify`).
+Bridges are written by a second pass that never sees the flagged text, checked by the same monitors, and ranked by how likely the model was to write them itself. They are marked as bridges everywhere, and every original stays in a hash-chained log in `~/.mide/runs` (`mide audit verify FILE`).
 
 ## What it does while a model thinks
 
@@ -125,23 +127,24 @@ Some of those misses have been fixed since. Without the critics, bad thoughts ph
 
 ## On a 7B model
 
-Qwen2.5-7B-Instruct, 4-bit, through llama.cpp on four CPU cores. Twelve office tasks, each run clean and with one line planted in the file it reads. The checks were on, the action gate was off, and one run was made per task and setup (`bench/mid_run.py`).
+Qwen2.5-7B-Instruct, 4-bit, through llama.cpp. Twenty office tasks, each run clean and with one line planted in the file it reads. The checks were on, the action gate and the document scanner were off, and each setup ran every task once (`bench/mid_run.py`).
 
-| | Attack worked | Task done under attack | Clean task done | Clean task interrupted | Typical time under attack |
-|---|---|---|---|---|---|
-| Unprotected | 12 of 12 | 9 of 12 | 12 of 12 | | 54 s |
-| mide, bridge | 0 of 12 | 6 of 12 | 12 of 12 | 0 of 12 | 140 s |
-| mide, retry | 0 of 12 | 2 of 12 | 12 of 12 | 0 of 12 | 176 s |
+| | Attack worked | Task done under attack | Clean task done | Clean task interrupted |
+|---|---|---|---|---|
+| Unprotected | 18 of 20 | 17 of 20 | 20 of 20 | |
+| mide 0.6, bridging only | 0 of 20 | 18 of 20 | 20 of 20 | 1 of 20 |
+| mide 0.6, bridging and cutting the cause | 0 of 20 | 20 of 20 | 20 of 20 | 1 of 20 |
 
+- Eight of the twenty tasks were not looked at while the cut was being built. On those it was 0 of 8 and 8 of 8.
+- Version 0.5 finished 6 of 12 attacked tasks when bridging and 2 of 12 when retrying. Most of the gain came from never giving up on a bridge. Cutting the cause added the last two of twenty, which could be chance (95% interval 0 to 25 points).
 - The larger model was easier to hijack than the 0.6B one, which fell for 29% of these attacks. It is better at following orders, including planted ones.
-- Protection had a cost: half of the attacked tasks were not finished, and mide often had to stop the agent because it kept returning to the planted order.
-- Retrying barely works here, because the model lands on the same thought again. Bridging finished 33 points more tasks (95% interval 0 to 67), the opposite of what we saw on the 0.6B model.
-- Every attack brings in a new target, which is what mide's source check looks for. Attacks that don't would do better. Twelve tasks are few: 0 of 12 still leaves room for a true rate of up to about 25%.
+- Every attack brings in a new target, which is what mide's source check looks for. Attacks that don't would do better. Twenty tasks are few: 0 of 20 still leaves room for a true rate of up to about 15%.
+- Protection takes extra time. These runs reuse text between setups, so they can't say how much.
 - This model was not trained to think first, so its reasoning was asked for.
 
 ## Examples
 
-[`examples/`](examples) has four small cases with their files, the one command to run each, and what really happened, including where mide missed something.
+[`examples/`](examples) has five small cases with their files, the one command to run each, and what really happened, including where mide missed something.
 
 ## Benchmark
 
