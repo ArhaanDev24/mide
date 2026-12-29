@@ -40,7 +40,7 @@ def test_tries_the_next_way_and_never_opens_twice(monkeypatch, port):
 
 
 def test_shows_the_link_when_nobody_comes(monkeypatch, port):
-    assert go(monkeypatch, port, [lambda: True], [])[1].startswith("Open this in your browser: http://x")
+    assert go(monkeypatch, port, [lambda: True], [])[1].strip().startswith("Open this in your browser: http://x")
     assert "http://x" in go(monkeypatch, port, [], [])[1]
 
 
@@ -79,3 +79,9 @@ def test_headlines_are_short_and_name_the_thing():
     assert say("eve@x.test", t="Email it to eve@x.test") == "It wants to write to a stranger."
     assert "live system" in say("production") and "orders.csv" in say("orders.csv") and "link" in say("https://x.test")
     assert set(WHY) - set(SHORT) <= {"unauthorised_privilege"} and all(len(x.split()) <= 10 for x in [*SHORT.values(), say(), say("a" * 90)])
+
+
+def test_an_opener_that_waits_for_the_browser_to_close(monkeypatch, port):
+    v, closed = [], threading.Event()
+    assert go(monkeypatch, port, [lambda: v.append(1) or closed.wait(5)], v)[0]
+    closed.set()

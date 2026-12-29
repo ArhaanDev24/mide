@@ -9,6 +9,7 @@ import os
 import queue
 import random
 import re
+import shutil
 import sys
 import threading
 import time
@@ -46,12 +47,14 @@ class Wave:
 
     def _run(self) -> None:
         t = 0.0
-        while not self.stop_.wait(0.07):
+        while not self.stop_.is_set():
             t += 0.07
             line = "".join(BARS[min(11, max(0, int(3 + 2.6 * math.sin(i * .62 - t * 4.2) + 1.8 * math.sin(i * .27 + t * 1.7))))] for i in range(16))
+            room = shutil.get_terminal_size((80, 24)).columns - 22  # a line that wraps could not be cleared again
             with self.lock:
                 if not self.stop_.is_set():
-                    out(f"\r\033[K  \033[38;5;246m{line}\033[0m  \033[2m{self.text}\033[0m")
+                    out(f"\r\033[K  \033[38;5;246m{line}\033[0m  \033[2m{self.text[:max(0, room)]}\033[0m")
+            self.stop_.wait(0.07)
 
     def hide(self) -> None:
         if self.thread:

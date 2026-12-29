@@ -25,7 +25,7 @@ mide
 1. It finds the models already on your computer: Hugging Face, Ollama, LM Studio, GPT4All, Jan, and your models and downloads folders.
 2. It checks each one. If the original of a changed model is there too, it compares their weights.
 3. You pick one, or download one.
-4. It asks where you want to talk: here in the terminal, or in a web chat in your browser. The web chat runs on your computer only.
+4. Press Enter, and mide opens in your browser by itself. It runs on your computer only. Press 2 to stay in the terminal.
 
 GGUF models run through [llama.cpp](https://github.com/ggml-org/llama.cpp), so they stay compressed in memory. A 7B model needs about 6 GB. Models that were not trained to think first are asked to, so what you read is prompted reasoning, not native.
 
@@ -39,7 +39,7 @@ Documents you attach, text or PDF, are scanned for planted and hidden instructio
 
 ## Let it read a folder
 
-"Add a folder" in the web chat, `/folder PATH` in the terminal, or `mide chat MODEL --folder PATH`. The model can then list and read the files in that one folder. It has no way to write, delete, run or send anything.
+"Open a folder" under the + in the web chat, `/folder PATH` in the terminal, or `mide chat MODEL --folder PATH`. The model can then list and read the files in that one folder. It has no way to write, delete, run or send anything.
 
 - Nothing outside the folder can be opened, not through `..`, links or full paths. Hidden files, keys and password files stay closed, and so do your home folder and `/`.
 - Every file is scanned before the model sees it. If it holds planted orders, you choose what the model gets to see. In automatic mode they are taken out.
@@ -48,7 +48,7 @@ Documents you attach, text or PDF, are scanned for planted and hidden instructio
 
 ## Cognitive Debugger
 
-The Debugger page of the web chat shows every reply as a graph.
+"See how it thought" under an answer shows the whole reply as a graph.
 
 - Each node is one step, with its SHA-256 ID. The ID covers every step before it, so changing one changes all that follow.
 - Click a replaced step for the original flagged thought beside the bridge that took its place, which check caught it, why, and which document caused it.

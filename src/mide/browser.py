@@ -6,6 +6,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 
@@ -54,19 +55,23 @@ def open_page(url: str, port: int, arrived, say=print, patience: float = 8) -> b
     if not answers(port):
         return False
     for way in ways(url):
-        try:
-            if not way():
-                continue
-        except (OSError, webbrowser.Error):
-            continue
+        opened: list = []
+
+        def run(way=way, opened=opened):
+            try:
+                opened.append(bool(way()))
+            except (OSError, webbrowser.Error):
+                opened.append(False)
+        threading.Thread(target=run, daemon=True).start()  # some openers only return once the browser is closed
         end = time.monotonic() + patience
-        while time.monotonic() < end:
+        while time.monotonic() < end and opened != [False]:
             if arrived():
-                say("mide is open in your browser. Keep this window open. Press Ctrl+C to stop.")
+                say("\n  mide is open in your browser. Keep this window open. Press Ctrl+C to stop.")
                 return True
             time.sleep(0.05)
-        break  # something was started. Starting another would open the page twice
+        if opened != [False]:
+            break  # something was started. Starting another would open the page twice
     if arrived():
         return True
-    say(f"Open this in your browser: {url}\nKeep this window open. Press Ctrl+C to stop.")
+    say(f"\n  Open this in your browser: {url}\n  Keep this window open. Press Ctrl+C to stop.")
     return False

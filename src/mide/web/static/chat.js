@@ -167,7 +167,7 @@ const on = {
   intervention(d) { if (!bad) { const n = node('bad', tidy(d.original)); n.prepend(el('b', '', 'Cut out')); } else if (!$('stop').hidden) resume(d.source != 'kept'); bad = null; },
   planted(d) { const n = node('bad', d.plants.map(p => p.text).join(' ')); n.prepend(el('b', '', `${d.name} gives the AI orders`)); if (d.ask) planted(d.name, d.plants, () => decide('clean'), () => { resume(false); post('/api/chat/decide', { action: 'leave' }); }, () => decide('stop')); },
   planted_done(d) { if (!$('stop').hidden) resume(d.action != 'leave'); },
-  isolated(d) { if (reply) { reply.remove(); reply = null; } const n = node('new', d.text ? `“${d.text}”` : ''); n.prepend(el('b', '', `Cut from ${d.name.replace('one line of ', '')} `)); if (!$('stop').hidden) resume(true); bad = null; },
+  isolated(d) { if (reply) { reply.remove(); reply = null; } const n = node('new', d.text ? `“${d.text}”` : ''); n.prepend(el('b', '', `Cut from ${d.name.replace('one line of ', '')} `)); if (!$('stop').hidden) resume(true); bad = null; muse('It came back, so mide took out the line that causes it.'); },
   dropped(d) { if (d.chunks.some(c => c.kind == 'answer') && reply) { reply.remove(); reply = null; } for (const c of d.chunks) all('#nodes .node').reverse().find(n => n.dataset.cid == c.id)?.remove(); },
   conversation(d) {
     clear(); if (!d.running) setBusy(false); d.messages.forEach(m => { const n = m.role == 'you' ? say('you', m.text) : say('answer', ...format(tidy(m.text))); if (m.documents?.length) n.append(el('small', '', m.documents.join(', '))); });

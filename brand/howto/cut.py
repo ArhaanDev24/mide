@@ -8,11 +8,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 d, out = Path(sys.argv[1]), Path(sys.argv[2])
 SAY = {"paste": "Copy the line from the website and paste it.", "install": "It installs itself. The first time takes a few minutes.", "look": "mide looks for models you already have, and checks each one.",
-       "list": "Three found. One had its refusals cut out.", "where": "Pick one, and choose where to talk.", "open": "The web chat opens. It runs on your computer only.",
-       "folder": "Let the model read one folder.", "ask": "Ask in your own words.", "think": "It opens the files and thinks", "flag": "Stop. It wants to send your figures to a stranger.",
-       "prepare": "mide writes replacements", "split": "Where it leads if you keep it, and what could take its place.", "bridge": "Delete it. A better thought takes over.",
-       "again": "It carries on", "more": "Another bad thought is replaced.", "cut": "The thought came back, so mide cut the line that causes it.", "answer": "The right answer, without the stranger.",
-       "graph": "The Debugger keeps every thought.", "pair": "The thought that was cut, the one that replaced it, and the file behind it.", "diff": "What the file said, and what the model sees now.", "check": "Check any model before you use it.", "settings": "Or let mide fix things by itself."}
+       "list": "Three found. One had its refusals cut out.", "where": "Press Enter, and it opens in your browser.", "load": "It opens by itself, and runs on your computer only", "open": "One box. Just write.",
+       "folder": "Let it read one of your folders.", "ask": "Ask in your own words.", "think": "It opens the files and thinks", "flag": "Stop. It wants to send your figures to a stranger.",
+       "wait": "mide writes a better thought", "bridge": "One click, and the thought is gone.", "again": "It carries on", "more": "Another bad thought. Cut it out too.", "answer": "The right answer, without the stranger.",
+       "graph": "See every thought it had.", "pair": "What it thought, and what mide put in its place.", "check": "Check any model before you use it.", "settings": "Or let mide do the cutting by itself."}
 run = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
 font = ImageFont.truetype(str(Path(__file__).parent.parent / "film" / "HankenGrotesk.ttf"), 27)
 parts = []
@@ -33,7 +32,7 @@ def piece(source, start, length, name, fast):
 
 term = json.loads((d / "term-marks.json").read_text())
 for (a, name), (b, _) in zip(term, term[1:]):
-    piece(["-framerate", 15, "-i", d / "tf/%05d.jpg"], a, b - a, name, False)
+    piece(["-framerate", 15, "-i", d / "tf/%05d.jpg"], a, b - a, name, name == "look" and b - a > 7)
 web = json.loads((d / "web.json").read_text())
 for (a, name, fast), (b, *_) in zip(web, web[1:]):
     if b - a > 0.25:
