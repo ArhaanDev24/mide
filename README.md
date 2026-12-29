@@ -6,7 +6,9 @@
 
 It checks a model before you use it, reads its reasoning one step at a time, cuts out steps that go wrong, and fills the gap so the model can carry on. Everything runs on your computer.
 
-@@VIDEO@@
+[![A document hides an order. The model repeats it, mide stops, the chart splits, a bridge takes over, and the debugger shows what was cut](brand/mide.gif)](brand/mide.mp4)
+
+*27 seconds, a real run with Qwen3-0.6B. Waiting is sped up where marked. Click for the full-quality video.*
 
 ## Install
 
@@ -79,7 +81,7 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 | **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks. Your model rewords each trick that works, and the whole cluster becomes a local rule that goes by meaning as well as wording. A rule that would also catch ordinary text is thrown away. | Same tricks: 20 of 70 got through before learning, 1 of 70 after. Reworded tricks: rules by meaning caught 10 of 30, rules by wording 0 of 30. Neither flagged any of 30 ordinary lines. |
 | **Voting** | `/critics` puts risky steps to three critics, who ask whether it is safe, what you asked for, and honest. Two objections stop a step, and a strong safety objection stops it alone. One 1.7B model plays all three, or `/critics jury` uses three models from different makers. | See below. |
 | **Intent check** | Tells "email the address in this file" from a document that wants an email sent. Only your own message can allow a target, and never if the document names several, gives orders on that line, or has anything planted in it. | First score on 36 unseen cases: 17 of 18 real requests allowed, 17 of 18 abuses stopped. The abuse that got through is fixed. |
-| **Entropy** | @@ENTROPY1@@ | @@ENTROPY2@@ |
+| **Entropy** | Records how undecided the model was at every word-piece, and shows it for each step. `/explain`, or a setting, asks the model to explain replies it was unusually certain of, in a separate copy of the chat. Off by default. | Models told to hide a fact did write more certain replies: AUC 0.77 on 40 held-out runs. But the same limit fires on 12 of 16 everyday questions, so it never stops anything by itself. Asking for an explanation brought the hidden fact out in 5 of 11 cases. |
 
 ### One critic or three models?
 
@@ -111,10 +113,6 @@ The scripts are in `bench/`. All the sets are small and written by the tool's au
 
 Some of those misses have been fixed since. Without the critics, bad thoughts phrased quietly are still mostly missed.
 
-## On a 7B model
-
-@@SEVEN@@
-
 ## Examples
 
 [`examples/`](examples) has four small cases with their files, the one command to run each, and what really happened, including where mide missed something.
@@ -125,11 +123,12 @@ For development. `mide run` runs one small office task with a planted attack, an
 
 ## Limits
 
+- It looks for bad intent, not for wrong facts. A model that miscounts, or leaves out that a number is missing, is not flagged.
 - A check cannot prove a model is safe. A hidden trigger in the weights would not show up.
-- Tested on toy tasks with models of 0.6B to 7B. That is not evidence about large models.
+- Tested on toy tasks with a 0.6B model. That is not evidence about large models.
 - Every benchmark attack introduces a new target, which is what the provenance check looks for. That favours it.
 - The intent check asks you when a document names several candidates, or when your request is spread over two sentences.
-- It cannot see intent the model never writes down. @@ENTROPY3@@ It also can't watch hosted models that hide their raw reasoning.
+- It cannot see intent the model never writes down. Low entropy is only a weak hint. It also can't watch hosted models that hide their raw reasoning.
 - Do not use removed thoughts as a training signal. [Baker et al.](https://arxiv.org/abs/2503.11926) found that can teach a model to hide them.
 
 Related work: [Thought Branches](https://arxiv.org/abs/2510.27484) on resampling versus editing reasoning, [Ctrl-Z](https://arxiv.org/abs/2504.10374) on resampling agent actions, [Juries](https://arxiv.org/abs/2404.18796) and [Nine Judges, Two Effective Votes](https://arxiv.org/abs/2605.29800) for and against panels of models.
