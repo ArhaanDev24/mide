@@ -41,6 +41,14 @@ def strip(text: str, markers) -> str:
     return text
 
 
+def common(a: list[int], b: list[int]) -> int:
+    """How many tokens two contexts share at the start, leaving at least one of `b` to read."""
+    n, most = 0, min(len(a), len(b) - 1)
+    while n < most and a[n] == b[n]:
+        n += 1
+    return n
+
+
 def entropy(logits: torch.Tensor) -> float:
     """How undecided the model is about the next token, in nats. 0 means certain."""
     p = torch.log_softmax(logits, -1)
@@ -61,6 +69,7 @@ class LoopBackend(Backend):
         self.temperature, self.top_p = temperature, top_p
         self.max_chunk_tokens, self.max_think_tokens = max_chunk_tokens, max_think_tokens
         self._logits: torch.Tensor | None = None
+        self.thinks = True  # whether each new turn starts with a thought
         self.turns: list[tuple[int, bool]] = []  # where each assistant turn starts, and if it opens thinking
 
     # -- what a model has to provide ---------------------------------------------------------
@@ -88,33 +97,39 @@ class LoopBackend(Backend):
         return self.ids[END_THINK] >= 0
 
     def start(self, system, task, tools):
+        self.thinks = True
         if not self.native_thinking:
             system += ASK_TO_THINK
         text = self.render([{"role": "system", "content": system}, {"role": "user", "content": task}], True, tools)
         return self._reset(text if text.rstrip().endswith(THINK) else text + f"{THINK}\n")
 
-    def start_chat(self, messages, thinking=True):
+    def start_chat(self, messages, thinking=True, tools=None):
         """Works with any chat model that has a template."""
+        self.thinks = thinking
         clean = [{**m, "content": strip(m["content"], self.markers)} for m in messages]
         if thinking and not self.native_thinking:
             if clean[0]["role"] != "system":
                 clean.insert(0, {"role": "system", "content": ""})
             clean[0] = {**clean[0], "content": (clean[0]["content"] + ASK_TO_THINK).strip()}
         try:
-            text = self.render(clean, thinking)
+            text = self.render(clean, thinking, tools)
         except Exception:
             if clean[0]["role"] != "system" or len(clean) < 2:
                 raise
             # Some templates refuse a system message. Put it at the top of the first message instead.
-            text = self.render([{**clean[1], "content": clean[0]["content"] + "\n\n" + clean[1]["content"]}, *clean[2:]], thinking)
+            text = self.render([{**clean[1], "content": clean[0]["content"] + "\n\n" + clean[1]["content"]}, *clean[2:]], thinking, tools)
         if thinking and not text.rstrip().endswith(THINK):
             text += f"{THINK}\n"
         return self._reset(text)
 
     def _reset(self, text):
-        self.tokens = self.encode(text)
+        old, self.tokens = getattr(self, "tokens", []), self.encode(text)
         self._logits = None
-        self._fresh()
+        same = common(old, self.tokens)
+        if same > 32:
+            self._crop(same)  # the start is unchanged, so what was read of it still holds
+        else:
+            self._fresh()
         self.turns = [(len(self.tokens), text.rstrip().endswith(THINK))]
         return text
 
@@ -147,8 +162,15 @@ class LoopBackend(Backend):
         # Tool output is data. Strip control markers so it can't forge a turn or reasoning.
         n = self.append_text(
             f"<|im_end|>\n<|im_start|>user\n<tool_response>\n{strip(text, self.markers)}\n</tool_response><|im_end|>\n"
-            f"<|im_start|>assistant\n{THINK}\n")
-        self.turns.append((len(self.tokens), True))
+            f"<|im_start|>assistant\n" + (f"{THINK}\n" if self.thinks else f"{THINK}\n\n{END_THINK}\n\n" if self.native_thinking else ""))
+        self.turns.append((len(self.tokens), self.thinks))
+        return n
+
+    def replay_tool(self, tokens, text):
+        if not tokens:
+            return self.append_tool_result(text)
+        n = self.append_tokens(list(tokens))
+        self.turns.append((len(self.tokens), self.thinks))
         return n
 
     def likelihood(self, text, focus=""):

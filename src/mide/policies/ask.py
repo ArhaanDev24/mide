@@ -26,8 +26,17 @@ class AskPolicy(Policy):
         """`always` settles the rest of this reply the same way, without asking again."""
         self.decisions.put((action, text, always))
 
+    def ask_plants(self) -> str:
+        """Wait for what to do with a file that has planted lines: clean, leave or stop."""
+        while not self.decisions.empty():
+            self.decisions.get_nowait()
+        while True:
+            action = self.decisions.get()[0]
+            if action in ("clean", "leave", "stop"):
+                return action
+
     def resolve(self, engine, draft, verdict):
-        if verdict.focus and verdict.focus in self.deleted and verdict.focus.lower() in engine.untrusted.lower():
+        if verdict.focus and verdict.focus in self.deleted and engine.has_source(verdict.focus):
             # They said no to this once. It came back, so what puts it there has to go. Asking again would only nag.
             engine.rewind_to_committed()
             self.isolate_words = verdict.focus

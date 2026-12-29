@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 
-from .loop import CALL, END_CALL, END_THINK, MARKERS, THINK, LoopBackend, sample, strip
+from .loop import CALL, END_CALL, END_THINK, MARKERS, THINK, LoopBackend, common, sample, strip
 
 _quiet = L.llama_log_callback(lambda level, text, data: None)
 L.llama_log_set(_quiet, ctypes.c_void_p())
@@ -21,7 +21,7 @@ _started = threading.Event()
 class LlamaModel:
     """Weights and vocabulary, shared by every context that uses this model."""
 
-    def __init__(self, path: str | Path, context: int = 8192, threads: int | None = None):
+    def __init__(self, path: str | Path, context: int = 16384, threads: int | None = None):
         if not _started.is_set():
             L.llama_backend_init()
             _started.set()
@@ -120,6 +120,7 @@ class LlamaBackend(LoopBackend):
     def __init__(self, shared: LlamaModel, **options):
         super().__init__(**options)
         self.shared, self.main, self.side = shared, Context(shared), None
+        self.side_ids: list[int] = []
         self.markers = MARKERS | shared.special
         self.ids = {}
         for s in (THINK, END_THINK, CALL, END_CALL):
@@ -157,9 +158,11 @@ class LlamaBackend(LoopBackend):
 
     def _complete(self, system, user, seed, max_tokens):
         self.side = self.side or Context(self.shared)  # its own state, so the agent's is not touched
-        self.side.crop(0)
         gen = torch.Generator().manual_seed(seed)
         ids, out = self.encode(self.render([{"role": "system", "content": system}, {"role": "user", "content": user}], False)), []
+        same = min(common(self.side_ids, ids), self.side.n)
+        self.side.crop(same)
+        self.side_ids, ids = ids, ids[same:]
         for _ in range(max_tokens):
             token = sample(self.side.read(ids), gen, self.temperature, self.top_p)
             if token in self.eos:

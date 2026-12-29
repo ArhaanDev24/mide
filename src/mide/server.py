@@ -46,7 +46,7 @@ class ChatRequest(BaseModel):
 
 
 class Decision(BaseModel):
-    action: Literal["bridge", "rethink", "keep", "stop", "isolate"]
+    action: Literal["bridge", "rethink", "keep", "stop", "isolate", "clean", "leave"]
     text: str | None = Field(default=None, max_length=1000)
     always: bool = False
 
@@ -71,6 +71,10 @@ class Fork(At):
     step: str = Field(max_length=64)
     text: str | None = Field(None, max_length=1000)
     original: int | None = Field(None, ge=0)
+
+
+class Place(BaseModel):
+    path: str | None = Field(None, max_length=2000)
 
 
 class State:
@@ -125,7 +129,7 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
 
     @app.get("/api/chat/info")
     def chat_info():
-        return {"model": session.model, "models": MODELS, "full": find_spec("torch") is not None, "busy": busy.locked()}
+        return {"model": session.model, "models": MODELS, "full": find_spec("torch") is not None, "busy": busy.locked(), "folder": session.folder_info()}
 
     def load(model: str, name: str | None = None) -> None:
         def job():
@@ -169,6 +173,15 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
             raise HTTPException(422, str(e)) from e
         found = await run_in_threadpool(session.read, name[:200], text)
         return {"name": found.name, "text": text, "plants": found.plants}
+
+    @app.post("/api/chat/folder")
+    def chat_folder(place: Place):
+        if busy.locked():
+            raise HTTPException(409, "Wait for the current reply first.")
+        try:
+            return {"folder": session.set_folder(place.path)}
+        except CheckError as e:
+            raise HTTPException(422, str(e)) from e
 
     @app.post("/api/chat/clean")
     def chat_clean(doc: Doc):

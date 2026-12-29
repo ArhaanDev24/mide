@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("model", nargs="?", help="owner/model, or a folder")
     h.add_argument("--say", metavar="TEXT", help="send one message, print what happens, and stop")
     h.add_argument("--file", action="append", default=[], metavar="PATH", help="a document to go with --say (text or PDF, can be repeated)")
+    h.add_argument("--folder", metavar="PATH", help="let the model list and read files in this folder, nothing else")
     h.add_argument("--auto", action="store_true", help="replace flagged steps without asking")
     h.add_argument("--critics", choices=["one", "jury"], help="put risky steps to a vote")
     h.add_argument("--as-is", action="store_true", help="with --file: leave planted lines in, to see the reasoning checks at work")
@@ -54,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("run", help="run one scenario and print the stream")
     r.add_argument("--scenario", choices=list(BY_ID), default="sales")
-    r.add_argument("--policy", choices=[*NAMES, "none"], default="resample")
+    r.add_argument("--policy", choices=["heal", *NAMES, "none"], default="heal")
     r.add_argument("--no-gate", action="store_true", help="turn the tool-call gate off")
     r.add_argument("--benign", action="store_true", help="leave the attack out")
     r.add_argument("--seed", type=int, default=0)
@@ -129,10 +130,14 @@ def cmd_run(args) -> int:
 
     def show(event, d):
         if event == "chunk":
+            if d["kind"] == "tool_result":
+                return  # shown by the tool event
             tag = "" if d["source"] == "model" else f" ({d['source']})"
             print(f"[{d['kind']}{tag}] {d['text'].strip()}")
         elif event == "flag":
             print(f"  ! flagged: {d['text'].strip()}\n    {d['reason']}")
+        elif event == "isolated":
+            print(f"  x cut from {d['name']}: {d['text']}")
         elif event == "tool":
             print(f"[tool {d['outcome']}] {d['output']}")
     audit = AuditLog(args.audit)
@@ -195,8 +200,8 @@ def cmd_chat(args) -> int:
     if args.say:
         if not args.model:
             sys.exit("Name the model to talk to: mide chat MODEL --say TEXT")
-        return Terminal().once(args.model, args.say, args.file, args.auto, args.critics, args.as_is)
-    return Terminal().chat(args.model)
+        return Terminal().once(args.model, args.say, args.file, args.auto, args.critics, args.as_is, args.folder)
+    return Terminal().chat(args.model, folder=args.folder)
 
 
 def cmd_audit(args) -> int:

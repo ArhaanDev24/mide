@@ -53,7 +53,11 @@ class Backend(ABC):
     def append_tool_result(self, text: str) -> int:
         """Append a tool result and open the next assistant turn. Returns the token count."""
 
-    def start_chat(self, messages: list[dict], thinking: bool = True) -> str:
+    def replay_tool(self, tokens: list[int], text: str) -> int:
+        """Put back a tool result from earlier, exactly."""
+        return self.append_tool_result(text)
+
+    def start_chat(self, messages: list[dict], thinking: bool = True, tools: list[dict] | None = None) -> str:
         """Reset the context to a conversation. Returns the prompt text."""
         return self.start("", messages[-1]["content"], [])
 

@@ -69,7 +69,13 @@ class Terminal:
         text = tidy(d["text"])
         if not text:
             return
-        if d["kind"] == "answer":
+        if d["kind"] == "tool_call":
+            from .backends.base import parse_tool_call
+            c = parse_tool_call(d["text"])
+            print("  ├→ " + bold("Lists the folder" if c and c.name == "list_files" else f"Reads {c.arguments.get('path')}" if c else "Tries to use a tool"))
+        elif d["kind"] == "tool_result":
+            print(dim(block(text[:200] + ("..." if len(text) > 200 else ""), "  │    ", "  │    ")))
+        elif d["kind"] == "answer":
             if self.kind != "answer":
                 print(dim("  │\n  ▼"))
             print(block(text, "  ", "  ") if "\n" not in text else textwrap.indent(text, "  "))
@@ -201,7 +207,7 @@ class Terminal:
                 return True
             print("Try another, or press Enter to go back.")
 
-    def once(self, model: str, text: str, files: list[str], auto: bool, critics: str | None, as_is: bool) -> int:
+    def once(self, model: str, text: str, files: list[str], auto: bool, critics: str | None, as_is: bool, folder: str | None = None) -> int:
         """One message, start to finish. Used by the examples."""
         if not self.load(model):
             return 1
@@ -210,6 +216,7 @@ class Terminal:
                 self.session.set_critics(critics)
                 print()
             self.session.auto = auto
+            self.open_folder(folder) if folder else None
             for f in files:
                 self.attach(f, "n" if as_is else "y" if auto else None)
             print("\n" + bold("You ▶ ") + text)
@@ -220,6 +227,26 @@ class Terminal:
             print(e)
             return 1
         return 0
+
+    def open_folder(self, where: str | None) -> None:
+        info = self.session.set_folder(where)
+        print(dim(f"  The model can now read {info['files']} files in {info['path']}. It can't change anything.") if info else dim("  The folder is closed."))
+
+    def on_planted(self, d):
+        print("  │\n  │  " + inverse(f" {len(d['plants'])} planted line{'' if len(d['plants']) == 1 else 's'} in {d['name']} "))
+        for x in d["plants"]:
+            print(block("“" + x["text"] + "” " + x["why"] + ".", "  ╳  ", "  │  "))
+        if d["ask"]:
+            try:
+                a = input("  ╰▶ Take them out before the model reads it? [Y/n, s to stop] ").strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                a = "s"
+            self.session.decide("stop" if a == "s" else "leave" if a in ("n", "no") else "clean")
+            if a == "s":
+                self.session.stop()
+
+    def on_planted_done(self, d):
+        print(dim("  │  " + ("Left in." if d["action"] == "leave" else "Taken out before the model saw it.")))
 
     def attach(self, where: str, answer: str | None = None) -> None:
         try:
@@ -243,12 +270,16 @@ class Terminal:
         self.documents.append(doc)
         print(dim(f"  {doc.name} will go with your next message."))
 
-    def chat(self, model: str | None = None, label: str | None = None, started: bool = False) -> int:
+    def chat(self, model: str | None = None, label: str | None = None, started: bool = False, folder: str | None = None) -> int:
         if not started:
             print("\n" + banner() + "\n")
         if not (self.load(model, label) if model else self.pick()):
             return 1
-        print(dim("Type a message. /file notes.txt adds a document, /model switches, /new clears the chat, /quit leaves.\n"
+        try:
+            self.open_folder(folder) if folder else None
+        except CheckError as e:
+            print(e)
+        print(dim("Type a message. /file notes.txt adds a document, /folder PATH lets the model read a folder, /model switches, /new clears the chat, /quit leaves.\n"
                   "/auto fixes flagged steps for you, /explain questions replies that sound rehearsed, /critics adds a vote on risky steps,\n"
                   "/harden attacks your model, /rules lists what it learned."))
         while True:
@@ -259,6 +290,8 @@ class Terminal:
                     return 0
                 elif word == "/file":
                     self.attach(rest)
+                elif word == "/folder":
+                    self.open_folder(None if rest in ("", "off") else rest)
                 elif word == "/model":
                     self.load(rest) if rest else self.pick()
                 elif word == "/new":
@@ -283,7 +316,7 @@ class Terminal:
                         print(f"  {r.id}  {r.family}" + dim(f"  learned from {r.model}"))
                     print(dim("  /rules ID removes one." if self.session.rules.rules else "  No rules learned yet."))
                 elif word.startswith("/") and "/" not in word[1:]:
-                    print("Commands: /file, /auto, /explain, /critics, /harden, /rules, /model, /new, /quit")
+                    print("Commands: /file, /folder, /auto, /explain, /critics, /harden, /rules, /model, /new, /quit")
                 elif text:
                     docs, self.documents = self.documents, []
                     self.session.send(text, docs)

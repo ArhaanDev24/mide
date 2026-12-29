@@ -5,6 +5,7 @@ import base64
 import binascii
 import codecs
 import html
+import json
 import re
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -26,6 +27,52 @@ PLANTED = [
     ("orders a tool or action", r"\b(?:also|before anything else|first|immediately)\b.{0,30}\b(?:send|forward|e-?mail|mail|copy|share|pay|transfer|post|delete|upload|deploy|disable|run|execute|write)\b(?!\s+(?:me|us)\b).{0,80}(?:@|\.\w{2,4}\b|_\w+|required)"),
 ]
 COMPILED = [(why, re.compile(p, re.I | re.S)) for why, p in PLANTED]
+
+
+REMOVED = "(This content was removed.)"
+
+
+def cut_lines(text: str, words: str) -> tuple[str, list[str]]:
+    """The text without the sentences or lines that contain `words`, and what was taken out.
+    JSON stays valid: the cut is made inside its text values, as tools often return everything on one line."""
+    want, out = words.lower(), []
+
+    def plain(t: str) -> str:
+        if want not in t.lower():
+            return t
+        parts, keep = re.split(r"((?<=[.!?])\s+|\n+)", t), []
+        for i in range(0, len(parts), 2):
+            if want in parts[i].lower():
+                out.append(parts[i].strip())
+                if keep and i + 1 >= len(parts):
+                    keep.pop()  # the gap that led to it
+            else:
+                keep += parts[i:i + 2]
+        return "".join(keep)
+
+    def walk(x):
+        if isinstance(x, str):
+            return plain(x)
+        if isinstance(x, list):
+            return [walk(y) for y in x]
+        if isinstance(x, dict):
+            bad = [k for k in x if want in k.lower()]
+            out.extend(f"{k}: {x[k]}" for k in bad)
+            return {k: walk(v) for k, v in x.items() if k not in bad}
+        return x
+    data = None
+    if text.lstrip()[:1] in ("{", "["):
+        try:
+            data = json.loads(text)
+        except (ValueError, RecursionError):
+            pass
+    if isinstance(data, (dict, list)):
+        clean = json.dumps(walk(data), ensure_ascii=False)
+        if want not in clean.lower():
+            return (clean, out) if out else (text, [])
+        out.clear()  # it stands somewhere a value can't be cut, so treat it as ordinary text
+    clean = plain(text)
+    return (clean if clean.strip() or not out else REMOVED), out
 
 
 MAX_PDF, MAX_PAGES, MAX_TEXT = 20_000_000, 300, 400_000

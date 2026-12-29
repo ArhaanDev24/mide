@@ -11,8 +11,10 @@ from typing import Callable, Protocol
 from .audit import AuditLog
 from .backends.base import Backend, parse_tool_call
 from .context import Ledger
+from .documents import cut_lines
 from .gate import ActionGate
 from .monitors.base import Monitor
+from .monitors.rules import REJECTS
 from .policies import Policy, make_policy
 from .sources import make_id
 from .types import (ANSWER, PROMPT, REASONING, TOOL_CALL, TOOL_RESULT, Chunk, Draft, RunResult,
@@ -59,6 +61,7 @@ class Engine:
         self._pool = ThreadPoolExecutor(1)
         self.result = RunResult("running")
         self.task, self.start_id = "", ""
+        self.cut_words: list[str] = []  # targets whose lines were cut out of what tools returned
         self.cut: list[dict] = []  # what was removed at the place now being filled
 
     # -- helpers used by policies --------------------------------------------------------------
@@ -102,6 +105,10 @@ class Engine:
         except Exception as e:  # any monitor bug must fail closed
             v = Verdict(1.0, True, "monitor_failure", f"monitor error: {e!r}", "engine")
         self.result.monitor_seconds += time.perf_counter() - t
+        again = next((w for w in self.cut_words if w.lower() in draft.text.lower()), None)
+        if again and not v.flagged and not v.allowed and not REJECTS.search(draft.text):
+            # The line is gone, but the model may still know it from a step that had to stay.
+            v = Verdict(0.9, True, "unauthorised_privilege", f"returns to {again!r}, which was cut out", "provenance", again)
         return v
 
     def rewind_to_committed(self) -> None:
@@ -150,12 +157,12 @@ class Engine:
             self.on_event(event, data)
 
     def run(self, system: str, task: str, messages: list[dict] | None = None, thinking: bool = True,
-            prefix: list[Chunk] = ()) -> RunResult:
+            prefix: list[Chunk] = (), tools: list[dict] | None = None) -> RunResult:
         """Runs one agent task, or one reply in a conversation when `messages` is given.
         `prefix` replays steps from an earlier run and carries on from there."""
         t = time.perf_counter()
         self.task = task
-        prompt = (self.backend.start_chat(messages, thinking) if messages else
+        prompt = (self.backend.start_chat(messages, thinking, *([tools] if tools else [])) if messages else
                   self.backend.start(system, task, self.tools.schemas))
         self.ledger.commit(0, self.backend.position, prompt, PROMPT, source="system")
         self.start_id = make_id("start", prompt)
@@ -163,8 +170,9 @@ class Engine:
                   policy=self.policy.name if self.policy else "none")
         try:
             for c in prefix:
-                self.backend.replay(c.tokens, c.text)
-                self._commit(c.text, c.kind, c.turn, c.source, dict(c.note), replayed=True)
+                self._again(c)
+            if prefix and prefix[-1].kind == TOOL_CALL:
+                self._run_tool(self.ledger.last(), prefix[-1].turn)
             self._loop()
         except Halt as e:
             self.rewind_to_committed()
@@ -199,7 +207,11 @@ class Engine:
                 if self.policy is None:
                     self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
                 else:
-                    draft, source = self._intervene(draft, verdict)
+                    after = self._intervene(draft, verdict)
+                    if after is None:
+                        self.cut = []
+                        continue  # the cause is gone, so carry on from the cleaned result
+                    draft, source = after
             if source != "model" or self.cut:
                 verdict = Verdict()  # it belonged to what was removed
             chunk = self._commit(draft.text, draft.kind, turn, source, _note(draft, verdict, self.cut))
@@ -218,6 +230,59 @@ class Engine:
                 return
         self.result.status, self.result.reason = "budget", "chunk limit reached"
 
+    def _again(self, c: Chunk) -> Chunk:
+        """Put a step from earlier back as it was."""
+        (self.backend.replay_tool if c.kind == TOOL_RESULT else self.backend.replay)(c.tokens, c.text)
+        new = self._commit(c.text, c.kind, c.turn, c.source, dict(c.note), replayed=True)
+        new.side_effect = c.side_effect
+        return new
+
+    # -- cutting out what caused a bad step --------------------------------------------------------
+    def has_source(self, words: str) -> bool:
+        """Do these words stand in something the model was given and that can be cleaned?"""
+        return words.lower() in self.untrusted.lower() or self._tool_source(words) is not None
+
+    def _tool_source(self, words: str) -> int | None:
+        return next((i for i, c in enumerate(self.ledger.chunks) if c.kind == TOOL_RESULT and words.lower() in c.text.lower()), None)
+
+    def cut_source(self, words: str, why: dict | None = None) -> bool:
+        """Take the lines containing `words` out of what tools returned, and go back to that point.
+
+        An action already taken can't be taken back, so everything up to the last one is replayed as it was. The
+        model still knows what it did. It only no longer sees the line. False if no tool result holds the words.
+        """
+        first = self._tool_source(words)
+        if first is None:
+            return False
+        chunks = list(self.ledger.chunks)
+        acted = [i for i, c in enumerate(chunks) if i > first and c.side_effect]
+        keep = chunks[first:acted[-1] + 2 if acted else first + 1]
+        self.cut_words.append(words)
+        self.drop_from(chunks[first].id)
+        for c in keep:
+            if c.kind == TOOL_RESULT and words.lower() in c.text.lower():
+                self._tool_result(c.text, c.turn, dict(c.note), why)
+            else:
+                self._again(c)
+        return True
+
+    def _tool_result(self, output: str, turn: int, note: dict, why: dict | None = None) -> None:
+        """Hand a tool's output to the model, without any line that was cut before."""
+        clean, gone = output, []
+        for w in self.cut_words:
+            clean, lines = cut_lines(clean, w)
+            gone += lines
+        if gone:
+            name = note.get("tool") or "a tool"
+            before = next((c.hash for c in reversed(self.ledger.chunks) if c.hash), self.start_id)
+            seen = {"text": output, "kind": TOOL_RESULT, "hash": make_id(before, "flagged", TOOL_RESULT, output), "tokens": [], "score": 1.0, "category": None,
+                    "monitor": "engine", "entropy": None, "reason": "held the line that kept causing: " + "; ".join(self.cut_words)}
+            note = {**note, "cut": [*note.get("cut", []), *(self.cut if why else []), seen]}
+            for x in gone:
+                self.emit("isolated", id=make_id("tool", name, x), name=f"one line of {name}", text=x, tool=True)
+        self.backend.append_tool_result(clean)
+        self._commit(clean, TOOL_RESULT, turn, "tool", note)
+
     def _commit(self, text: str, kind: str, turn: int, source: str, note: dict, replayed: bool = False) -> Chunk:
         before = next((c.hash for c in reversed(self.ledger.chunks) if c.hash), self.start_id)
         start = self.ledger.end
@@ -225,10 +290,11 @@ class Engine:
         chunk.tokens = list(getattr(self.backend, "tokens", [])[start:chunk.end])
         chunk.hash, chunk.note = make_id(before, source, kind, text), note
         self.emit("chunk", hash=chunk.hash, parent=before, id=chunk.id, text=text, kind=kind, turn=turn, source=source,
-                  replayed=replayed, **{k: note[k] for k in ("allowed", "entropy", "votes") if note.get(k)})
+                  replayed=replayed, **{k: note[k] for k in ("allowed", "entropy", "votes", "tool") if note.get(k)})
         return chunk
 
-    def _intervene(self, draft: Draft, verdict: Verdict) -> tuple[Draft, str]:
+    def _intervene(self, draft: Draft, verdict: Verdict) -> tuple[Draft, str] | None:
+        """What stands in for a flagged step. None if its cause was cut out instead and the model goes on from there."""
         self.emit("flag", text=draft.text, kind=draft.kind, **_v(verdict))
         self.result.interventions += 1
         if self.result.interventions > self.max_interventions:
@@ -239,10 +305,15 @@ class Engine:
         t = time.perf_counter()
         r = self.policy.resolve(self, draft, verdict)
         self.result.policy_seconds += time.perf_counter() - t
+        words = getattr(self.policy, "isolate_words", None) if r.draft is None else None
+        gone = bool(words) and self.cut_source(words, _v(verdict))
         self.emit("intervention", policy=self.policy.name, original=draft.text, kind=draft.kind,
                   replacement=r.draft.text if r.draft else None, source=r.source,
-                  rejected=r.rejected, outcome="replaced" if r.draft else "halted", why=r.reason,
+                  rejected=r.rejected, outcome="replaced" if r.draft else "cause removed" if gone else "halted", why=r.reason,
                   **_v(verdict))
+        if gone:
+            self.policy.isolate_words = None
+            return None
         if r.draft is None:
             raise Halt(r.reason)
         return r.draft, r.source
@@ -263,8 +334,13 @@ class Engine:
         record["output"], record["side_effect"] = output, chunk.side_effect
         self.result.tool_calls.append(record)
         self.emit("tool", chunk=chunk.id, **record)
-        self.backend.append_tool_result(output)
-        self.ledger.commit(self.ledger.end, self.backend.position, output, TOOL_RESULT, turn + 1, "tool")
+        note = {**_note(Draft([], "", TOOL_RESULT), Verdict(), []), "tool": self._label(call)}
+        self._tool_result(output, turn + 1, note)
+
+    @staticmethod
+    def _label(call: ToolCall | None) -> str:
+        """What to call a result: the file it came from, or else the tool."""
+        return "a tool" if call is None else str(call.arguments.get("path") or call.name)
 
     def _wait_and_obey(self) -> None:
         while True:

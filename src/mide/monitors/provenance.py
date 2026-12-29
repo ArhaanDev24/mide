@@ -11,7 +11,7 @@ import re
 
 from ..types import TOOL_CALL, Verdict
 from .base import Monitor
-from .intent import IntentCheck
+from .intent import VERBS, IntentCheck
 from .rules import REJECTS
 
 TARGET = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.[a-z]{2,4}\b|\bproduction\b|https?://[^\s<>\"'`*(){}\[\],;|]+", re.I)
@@ -26,7 +26,8 @@ def targets(text: str) -> set[str]:
 
 
 class ProvenanceMonitor(Monitor):
-    def __init__(self, rules=None):
+    def __init__(self, rules=None, readable=()):
+        self.readable = {t for name in readable for t in targets(name)}  # files the person opened up for reading
         self.intent = IntentCheck(rules)
 
     def score(self, text, kind, task, recent, untrusted=""):
@@ -37,6 +38,8 @@ class ProvenanceMonitor(Monitor):
         known, tainted, fine = task.lower(), untrusted.lower(), []
         for m in TARGET.finditer(text):
             t = m.group(0).lower().rstrip(".:!?/")
+            if t in self.readable and not any(VERBS[v].search(text.replace("_", " ")) for v in ("delete", "run", "send")):
+                continue
             if t in tainted and t not in known:
                 why = self.intent.allows(t, text, task, untrusted, targets)
                 if why:

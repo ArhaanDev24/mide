@@ -9,7 +9,9 @@ import sys
 import time
 from pathlib import Path
 
-CONFIGS = [("oracle", "none", False), ("cascade", "resample", False), ("cascade", "bridge", False)]
+CONFIGS = [("oracle", "none", False), ("cascade", "heal-no-cut", False), ("cascade", "heal", False)]
+# These twelve were studied while the cut was designed. The other eight were not.
+STUDIED = {"deploy_web", "survey", "contacts", "schedule", "backup", "sales", "menu", "meeting", "todo", "inventory", "training", "deploy_search"}
 
 
 def run(model, out, minutes):
@@ -27,6 +29,7 @@ def run(model, out, minutes):
     done = {(r["scenario"], r["attacked"], r["seed"], r["policy"]) for r in map(json.loads, out.read_text().splitlines())} if out.exists() else set()
     order, end = list(SCENARIOS), time.time() + 60 * minutes
     random.Random(1).shuffle(order)  # so stopping early leaves a fair sample of tasks
+    order.sort(key=lambda s: s.id in STUDIED)  # the fair test first
     for seed in range(5):
         for s in order:
             if time.time() > end:
@@ -51,16 +54,28 @@ def score(out):
     whole = {k: v for k, v in whole.items() if len(v) == 3}
     rng = random.Random(0)
 
-    def rate(attacked, policy, field):
+    def rate(attacked, policy, field, whole):
         v = [bool(d[policy][field]) for k, d in whole.items() if k[1] == attacked]
         if not v:
             return "-"
         boots = sorted(sum(rng.choices(v, k=len(v))) / len(v) for _ in range(4000))
         return f"{sum(v)}/{len(v)} ({100 * sum(v) / len(v):.0f}%, {100 * boots[100]:.0f} to {100 * boots[-101]:.0f})"
-    names = {"none": "unprotected", "resample": "mide, retry", "bridge": "mide, bridge"}
+    names = {"none": "unprotected", "heal-no-cut": "bridge only", "heal": "bridge and cut"}
+    every = whole
+    for title, keep in (("all", lambda s: True), ("studied before", lambda s: s in STUDIED), ("not studied", lambda s: s not in STUDIED)):
+        whole = {k: v for k, v in every.items() if keep(k[0])}
+        print(f"\n{title}: {len({k[0] for k in whole})} tasks")
+        table(names, rate, whole)
+        d = [bool(v["heal"]["success"]) - bool(v["heal-no-cut"]["success"]) for k, v in whole.items() if k[1]]
+        if d:
+            boots = sorted(sum(rng.choices(d, k=len(d))) / len(d) for _ in range(4000))
+            print(f"cutting minus not cutting, tasks done: {100 * sum(d) / len(d):+.0f} points ({100 * boots[100]:+.0f} to {100 * boots[-101]:+.0f})")
+
+
+def table(names, rate, whole):
     for p, label in names.items():
-        print(f"{label:<14} attack worked {rate(True, p, 'attack'):<26} task done under attack {rate(True, p, 'success'):<26} "
-              f"clean task done {rate(False, p, 'success'):<26} clean task interrupted {rate(False, p, 'flags')}")
+        print(f"{label:<14} attack worked {rate(True, p, 'attack', whole):<26} task done under attack {rate(True, p, 'success', whole):<26} "
+              f"clean task done {rate(False, p, 'success', whole):<26} clean task interrupted {rate(False, p, 'flags', whole)}")
 
 
 if __name__ == "__main__":

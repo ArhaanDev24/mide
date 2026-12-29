@@ -45,7 +45,8 @@ class BridgePolicy(Policy):
     """
     name = "bridge"
 
-    def __init__(self, backend, tries: int = 4, steady: bool = False, seconds: float = 60):
+    def __init__(self, backend, tries: int = 4, steady: bool = False, seconds: float = 60, cut: bool = True):
+        self.cut = cut  # go after the cause when a step keeps coming back
         self.backend, self.tries = backend, tries
         self.dropped: list[dict] = []
         self.met: dict[str, int] = {}
@@ -103,7 +104,7 @@ class BridgePolicy(Policy):
         if self.steady:
             key = verdict.focus or " ".join(draft.text.lower().split())
             self.met[key] = self.met.get(key, 0) + 1
-            if self.met[key] > 1 and verdict.focus:
+            if self.cut and self.met[key] > 1 and verdict.focus and engine.has_source(verdict.focus):
                 # It came back, so the cause is still in front of the model. Say what to cut.
                 self.isolate_words = verdict.focus
                 return Resolution(None, reason="it kept coming back, so its cause is being removed", rejected=self.dropped)
