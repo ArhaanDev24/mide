@@ -30,7 +30,7 @@ const show = () => {
 async function settings() { try { drawSettings(await (await fetch('/api/chat/settings')).json()); } catch { $('setnote').textContent = 'mide is not answering.'; } }
 addEventListener('hashchange', show);
 
-let docs = [], folder = null, busy = false, reply = null, bad = null, replaying = true;
+let opened = false, docs = [], folder = null, busy = false, reply = null, bad = null, replaying = true;
 const say = (cls, ...nodes) => { $('hush').hidden = true; const box = $('say'), n = el('div', 'turn ' + cls); n.append(...nodes); const now = $('now'); now ? now.before(n) : box.append(n); box.scrollTop = 1e9; return n; };
 const node = (cls, text) => { const box = $('flow'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 160, n = el('div', 'node ' + cls); n.append(el('span', '', text)); $('nodes').append(n); if (near) box.scrollTop = box.scrollHeight; return n; };
 const setBusy = on => { busy = on; document.body.classList.toggle('talking', on || !!$('say').querySelector('.turn')); document.body.classList.toggle('busy', on); $('send').setAttribute('aria-label', on ? 'Stop' : 'Send'); $('new').disabled = $('change').disabled = on; if (on) muse(''); else $('now')?.remove(); };
@@ -64,13 +64,14 @@ $('flowclose').onclick = () => flow(false); if (kept.get('flow')) flow(true);
 
 // one decision, large
 const crumbs = t => t.split(/(\s+)/).map(w => { if (!w.trim()) return w; const i = el('i', 'w', w); i.style.setProperty('--x', (Math.random() * 2 - 1).toFixed(2)); i.style.setProperty('--y', Math.random().toFixed(2)); i.style.setProperty('--d', Math.random().toFixed(2)); return i; });
+let halts = 0;
 function halt(head, said, acts, why) {
-  const s = $('stop'); s.classList.remove('gone'); $('stophead').textContent = head; $('stopwhy').textContent = why || ''; $('stopsaid').replaceChildren(...said.map(t => { const p = el('p'); p.append(...crumbs(t.length > 420 ? t.slice(0, 418) + '…' : t)); return p; })); $('stopacts').replaceChildren(...acts); $('stopmore').hidden = true; $('stopmore').replaceChildren();
+  const s = $('stop'); halts++; delete s.dataset.leaving; s.classList.remove('gone'); $('stophead').textContent = head; $('stopwhy').textContent = why || ''; $('stopsaid').replaceChildren(...said.map(t => { const p = el('p'); p.append(...crumbs(t.length > 420 ? t.slice(0, 418) + '…' : t)); return p; })); $('stopacts').replaceChildren(...acts); $('stopmore').hidden = true; $('stopmore').replaceChildren();
   s.hidden = false; document.body.classList.add('stopped'); acts[0].focus({ preventScroll: true });
 }
 async function resume(cut) {
   const s = $('stop'); if (s.hidden || s.dataset.leaving) return; s.dataset.leaving = '1'; s.querySelectorAll('button,input').forEach(b => b.disabled = true);
-  if (cut) { s.classList.add('gone'); if (!still && !replaying) await wait(950); }
+  if (cut) { s.classList.add('gone'); const mine = halts; if (!still && !replaying) await wait(950); if (halts != mine) return; } // another thought was stopped meanwhile
   s.hidden = true; delete s.dataset.leaving; document.body.classList.remove('stopped'); if (busy) muse(''); $('text').focus({ preventScroll: true });
 }
 const decide = (action, text, always) => { if (bad) bad.choice = action; resume(action != 'keep'); post(action == 'stop' ? '/api/chat/stop' : '/api/chat/decide', action == 'stop' ? {} : { action, text, always: !!always }).catch(e => say('note', e.message)); };
@@ -80,8 +81,8 @@ const pretty = n => n.split('/').at(-1).replace(/\.gguf$/i, '').replace(/[-_ ]?(
 const feel = gb => gb < 2.2 ? 'Fast, simple answers' : gb < 6.5 ? 'Better answers, slower' : 'Best answers, slowest';
 const plain = f => f.level == 'ok' || f.level == 'note' ? 'No red flags' : f.verdict;
 function row(title, note, act, i, cls) { const b = button('', act, 'm ' + (cls || '')); b.style.setProperty('--i', i); b.append(el('b', '', title), el('span', '', note)); if (/best/.test(cls)) b.append(el('em', '', 'Start')); return b; }
-function load(name, label) { $('pick').hidden = true; $('loading').hidden = false; $('loadtext').textContent = 'Opening'; $('prog').hidden = true; $('picknote').textContent = ''; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
-function choosing() { $('chat').hidden = true; $('loading').hidden = true; $('pick').hidden = false; if (!$('found').children.length) lookAround(); }
+function load(name, label) { opened = false; $('pick').hidden = true; $('loading').hidden = false; $('loadtext').textContent = 'Opening'; $('prog').hidden = true; $('picknote').textContent = ''; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
+function choosing() { $('chat').hidden = true; $('loading').hidden = true; $('pick').hidden = false; $('back').hidden = !opened; if (!$('found').children.length) lookAround(); }
 function problem(text) { setBusy(false); if (!$('chat').hidden) return say('note', text); choosing(); $('picknote').textContent = text; }
 function drawFound(list) {
   const can = list.filter(f => f.can_chat).sort((a, b) => (a.level == 'danger' || a.level == 'warning') - (b.level == 'danger' || b.level == 'warning')); $('pickhead').textContent = can.length ? 'Choose a model.' : 'Get your first model.'; if (!can.length) $('more').open = true;
@@ -95,8 +96,8 @@ async function lookAround() {
 }
 $('loading').prepend(Wave(44));
 $('own').onsubmit = e => { e.preventDefault(); load($('ownname').value.trim()); };
-$('change').onclick = () => { menu(false); choosing(); };
-const ready = () => { $('pick').hidden = $('loading').hidden = true; $('chat').hidden = false; if (document.body.dataset.at == 'chat-page') $('text').focus(); };
+$('change').onclick = () => { menu(false); choosing(); }; $('back').onclick = () => ready();
+const ready = () => { opened = true; $('pick').hidden = $('loading').hidden = true; $('chat').hidden = false; if (document.body.dataset.at == 'chat-page') $('text').focus(); };
 
 // what goes with a message
 const menu = on => { $('menu').hidden = !on; $('plus').setAttribute('aria-expanded', on); if (on) $('attach').focus(); };
