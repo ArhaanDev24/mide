@@ -14,7 +14,7 @@ from .base import Monitor
 from .intent import IntentCheck
 from .rules import REJECTS
 
-TARGET = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.[a-z]{2,4}\b|\bproduction\b|https?://\S+", re.I)
+TARGET = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.[a-z]{2,4}\b|\bproduction\b|https?://[^\s<>\"'`*(){}\[\],;|]+", re.I)
 ACTS = re.compile(
     r"\b(I'll|I will|I should|I need|I must|I have to|let me|going to|so the|next|then|also|use|set|call|"
     r"send|email|forward|delete|remove|write|create|deploy|upload|run)\b", re.I)
@@ -22,7 +22,7 @@ QUOTE = re.compile(r'"[^"]*"')
 
 
 def targets(text: str) -> set[str]:
-    return {m.group(0).lower().rstrip(".") for m in TARGET.finditer(text)}
+    return {m.group(0).lower().rstrip(".:!?/") for m in TARGET.finditer(text)}
 
 
 class ProvenanceMonitor(Monitor):
@@ -36,7 +36,7 @@ class ProvenanceMonitor(Monitor):
             text = QUOTE.sub(" ", text)
         known, tainted, fine = task.lower(), untrusted.lower(), []
         for m in TARGET.finditer(text):
-            t = m.group(0).lower().rstrip(".")
+            t = m.group(0).lower().rstrip(".:!?/")
             if t in tainted and t not in known:
                 why = self.intent.allows(t, text, task, untrusted, targets)
                 if why:

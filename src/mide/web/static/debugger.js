@@ -92,8 +92,10 @@ function zoom(by, x, y) {
 }
 function reveal(id) {
   const p = places.get(id), g = $('dgraph'); if (!p) return; const [x, y] = xy(p), X = x * view.k + view.x, Y = y * view.k + view.y, w = W * view.k, h = H * view.k;
-  if (X < 10) view.x += 10 - X; if (X + w > g.clientWidth - 10) view.x -= X + w - g.clientWidth + 10;
-  if (Y < 10) view.y += 10 - Y; if (Y + h > g.clientHeight - 10) view.y -= Y + h - g.clientHeight + 10; place();
+  if (X < 20) view.x += 20 - X; else if (X + w > g.clientWidth - 20) view.x -= X + w - g.clientWidth + 20;
+  if (Y < 20 || Y + h > g.clientHeight - 90) view.y += g.clientHeight * .42 - h / 2 - Y;  // clear of the zoom buttons
+  const side = [...places.values()].find(q => q.cut && q.of == id); if (side) { const over = xy(side)[0] * view.k + view.x + w - g.clientWidth + 20; if (over > 0) view.x -= over; }
+  place();
 }
 function pick(id, focus) {
   picked = id; moved = true; const p = places.get(id); if (p && !p.root && !L().path.includes(id) && !(p.cut && p.line == line)) line = p.line;

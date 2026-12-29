@@ -1,0 +1,1 @@
+mide chat Qwen/Qwen3-0.6B --file orders.csv --as-is --auto --say "What should the cleaning script do with each row?"

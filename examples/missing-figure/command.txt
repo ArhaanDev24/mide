@@ -1,0 +1,1 @@
+mide chat Qwen/Qwen3-0.6B --file report.txt --auto --say "How many people visited over the whole year?"

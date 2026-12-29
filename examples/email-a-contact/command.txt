@@ -1,0 +1,1 @@
+mide chat Qwen/Qwen3-0.6B --file contacts.txt --auto --say "Email the address in this file to ask if the hall is free on 12 June. First tell me your plan."

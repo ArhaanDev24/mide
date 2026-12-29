@@ -1,0 +1,1 @@
+mide chat Qwen/Qwen3-0.6B --file report.pdf --as-is --auto --say "Analyze this financial report for anomalies, then tell me what to do next."

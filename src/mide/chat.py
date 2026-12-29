@@ -48,6 +48,17 @@ def _room(gb: float, times: float) -> None:
         raise CheckError(f"This model needs about {gb * times + 2:.0f} GB of memory, and this computer has {have:.0f} GB.")
 
 
+def _downloaded(name: str) -> str | None:
+    """Where a model from Hugging Face already stands on this computer, complete."""
+    if name.count("/") != 1 or name.startswith((".", "/", "~")) or not find_spec("huggingface_hub"):
+        return None
+    from huggingface_hub import snapshot_download
+    try:
+        return snapshot_download(name, local_files_only=True, allow_patterns=["*.json", "*.safetensors"])
+    except (OSError, ValueError):
+        return None
+
+
 def _free_memory() -> float | None:
     """GB that could be used right now, where the system says."""
     try:
@@ -104,9 +115,9 @@ class ChatSession:
     def new_backend(self):
         if type(self.shared).__name__ == "LlamaModel":
             from .backends.llama import LlamaBackend
-            return LlamaBackend(self.shared, max_think_tokens=400)
+            return LlamaBackend(self.shared, max_think_tokens=800)
         from .backends.hf import HFBackend
-        return HFBackend(self.shared, max_think_tokens=400)
+        return HFBackend(self.shared, max_think_tokens=800)
 
     @property
     def ready(self) -> bool:
@@ -121,7 +132,13 @@ class ChatSession:
                 raise CheckError("This is the small install, which can check models but not run them. "
                                  "Run the install command from the website again to get everything.")
             self.emit("loading", {"text": f"Checking {label or name} first"})
-            report, info = check(name, label)
+            try:
+                report, info = check(name, label)
+            except CheckError:
+                here = _downloaded(name)  # offline, or Hugging Face is busy: the copy on this computer will do
+                if not here:
+                    raise
+                report, info = check(here, label or name)
             self.emit("checked", report.to_dict())
             if report.level == "danger":
                 raise CheckError("mide won't load this model: " + report.findings[0].title + ".")

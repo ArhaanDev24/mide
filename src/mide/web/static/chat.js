@@ -5,7 +5,7 @@ const post = async (url, body = {}) => {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json();
   if (!r.ok) throw Error(typeof d.detail == 'string' ? d.detail : 'That could not be read.'); return d;
 };
-const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|im_end\|>|^ANSWER:/g, '').replace(/^\n+|\s+$/g, '').replace(/^ /, '');
+const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|im_end\|>|^ANSWER:/g, '').trim();
 
 const mem = Blue($('memory'));
 
@@ -146,7 +146,7 @@ const on = {
   },
   explaining() { const n = say('why2', ''); n.append(el('span', 'small quiet', 'Unusually certain. Asking it to explain.')); },
   explained(d) { const n = [...$('say').querySelectorAll('.why2')].at(-1); if (!n) return; n.replaceChildren(el('span', 'small quiet', 'Unusually certain, so mide asked it to explain. This is its own account and may not be the real reason.'), el('div', '', d.text), ...d.flagged.map(f => el('div', 'ill', `Flagged: “${f.text}” ${f.reason}.`))); $('say').scrollTop = 1e9; },
-  isolated(d) { const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
+  isolated(d) { if (reply) { reply.remove(); reply = null; } const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
   conversation(d) {
     $('say').replaceChildren($('hush')); $('nodes').replaceChildren(); reply = bad = null; $('hush').hidden = d.messages.length > 0; $('flowhead').textContent = 'Reasoning';
     d.messages.forEach(m => { const n = say(m.role == 'you' ? 'you' : '', m.text); if (m.documents?.length) n.append(el('span', 'small quiet', 'With ' + m.documents.join(', '))); });

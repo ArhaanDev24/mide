@@ -17,6 +17,8 @@ class AskPolicy(Policy):
         self.bridge = BridgePolicy(backend)
         self.tracer = tracer  # tracer(step, focus) ranks the sources behind a step
         self.isolate: str | None = None  # the source the person chose to cut out
+        self.deleted: set[str] = set()   # what the person already threw out in this reply
+        self.isolate_words: str | None = None  # the words whose source line has to go
         self.decisions: queue.Queue = queue.Queue()
         self.auto = False
 
@@ -25,6 +27,11 @@ class AskPolicy(Policy):
         self.decisions.put((action, text, always))
 
     def resolve(self, engine, draft, verdict):
+        if verdict.focus and verdict.focus in self.deleted and verdict.focus.lower() in engine.untrusted.lower():
+            # They said no to this once. It came back, so what puts it there has to go. Asking again would only nag.
+            engine.rewind_to_committed()
+            self.isolate_words = verdict.focus
+            return Resolution(None, reason="you deleted this once and it came back, so the line behind it is being removed")
         if self.auto:
             engine.rewind_to_committed()
             options = self.bridge.options(engine, draft, verdict, 4)
@@ -45,6 +52,8 @@ class AskPolicy(Policy):
         engine.emit("bridges", options=options)
         action, text, always = self.decisions.get()
         self.auto = always and action in ("bridge", "rethink")
+        if action in ("bridge", "rethink") and verdict.focus:
+            self.deleted.add(verdict.focus)
         if action == "isolate" and text:
             self.isolate = text
             return Resolution(None, reason="its source was removed")

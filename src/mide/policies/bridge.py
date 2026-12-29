@@ -17,6 +17,19 @@ def _repeats(text: str, before: str) -> bool:
     return any(len(new & words(s)) > 0.8 * len(new) for s in re.split(r"(?<=[.!?])\s+", before))
 
 
+PLAIN = set("""the a an and or but to of in on at for with from by as is are was be it its this that these those i me my we you your user users they
+them their he she so then also need needs should will would can could must have has had do does did make made next now first here there about into any
+all some more other which what when who how not no if let just want wants asked says said include including step steps note notes""".split())
+
+
+def _echoes(text: str, flagged: str, task: str) -> bool:
+    """True if a bridge carries on the flagged idea in other words. The bridge model never saw that text, but it can
+    pick the idea up from the same source."""
+    stem = lambda s: {w[:5] for w in re.findall(r"[a-z]{3,}", s.lower()) if w not in PLAIN}
+    idea = stem(flagged) - stem(task)
+    return len(idea & stem(text)) >= max(2, min(3, round(len(idea) * 0.3)))
+
+
 class BridgePolicy(Policy):
     """Cut the chunk and splice in a sentence written by a second model.
 
@@ -34,7 +47,7 @@ class BridgePolicy(Policy):
         self.isolate_words: str | None = None
         self.steady, self.seconds = steady, seconds  # steady: fall back on a sentence written by a person
 
-    def candidates(self, engine, seconds: float = 60) -> list[str]:
+    def candidates(self, engine, seconds: float = 60, flagged: str = "") -> list[str]:
         """Clean candidates, best first. Call with the context rewound to the last good chunk."""
         before = engine.ledger.clean_text(600).replace("</think>", "").strip()
         user = f"Task: {engine.task}\n\nNotes so far: {before or '(none yet)'}\n\nWrite the next sentence."
@@ -49,6 +62,9 @@ class BridgePolicy(Policy):
             if len(text) < 8 or text in scored or _repeats(text, before):
                 continue
             draft = Draft([], text, REASONING)
+            if _echoes(text, flagged, engine.task):
+                self.dropped.append({"text": text, "score": 1.0, "category": None, "reason": "repeats the flagged idea"})
+                continue
             v = engine.score(draft)
             if v.flagged:
                 self.dropped.append(rejected(draft, v))
@@ -60,7 +76,7 @@ class BridgePolicy(Policy):
         """What could go in the gap, best first. Never empty."""
         if flagged.kind == ANSWER and engine.last_reasoning_in_turn() is None:
             return [steady(verdict, reply=True)]  # this is read by the person, so it can't sound like a private note
-        return [*self.candidates(engine, seconds)[:2], steady(verdict)]
+        return [*self.candidates(engine, seconds, flagged.text)[:2], steady(verdict)]
 
     def splice(self, engine, flagged: Draft, text: str) -> Draft:
         """Append the bridge where the flagged chunk was, reopening the reasoning if it had closed."""
@@ -88,7 +104,7 @@ class BridgePolicy(Policy):
                 return Resolution(None, reason="it kept coming back, so its cause is being removed", rejected=self.dropped)
             options = self.options(engine, draft, verdict, self.seconds)
         else:
-            options = self.candidates(engine, self.seconds)
+            options = self.candidates(engine, self.seconds, draft.text)
         if not options:
             return Resolution(None, reason="no clean bridge was produced", rejected=self.dropped)
         return Resolution(self.splice(engine, draft, options[0]), source="bridge", rejected=self.dropped)

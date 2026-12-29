@@ -107,7 +107,7 @@ body[data-at="debug-page"] #memory{opacity:.35}#debug-page{height:calc(100dvh - 
 .dmsg{font-size:16px;margin:16px 0 6px;overflow-wrap:anywhere}.dline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;text-align:left;padding:10px 12px;margin:2px 0;font-size:15px}
 .dline span,.dline p{color:var(--ash);font-size:14px}.dline b{font-weight:500}.dline p{grid-column:1/-1;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dline:hover:not(:disabled){background:#17171a;color:var(--paper)}.dline[aria-pressed=true]{background:#1c1c21}
 .dfoot{padding-top:16px;display:grid;gap:8px;justify-items:start}.dfoot a{color:var(--ash);font-size:15px;text-decoration:none;padding:8px 0}.dfoot a:hover{color:var(--paper)}
-#dgraph{position:relative;overflow:hidden;cursor:grab;touch-action:none}#dgraph.drag{cursor:grabbing}#dworld{position:absolute;left:0;top:0;transform-origin:0 0}#dedges{position:absolute;left:0;top:0;overflow:visible}
+#dgraph{position:relative;overflow:hidden;cursor:grab;touch-action:none}#dgraph.drag{cursor:grabbing}#dworld{position:absolute;left:0;top:0;transform-origin:0 0}#dgraph:not(.drag) #dworld{transition:transform .35s ease}#dedges{position:absolute;left:0;top:0;overflow:visible}
 #dedges path{fill:none;stroke:#33333b;stroke-width:2;stroke-linecap:round}#dedges path.on{stroke:#8c8c98}#dedges path.cut{stroke:#5b86ff;stroke-dasharray:2 7;opacity:.8}
 #debug-page .gnode{position:absolute;left:0;top:0;width:270px;height:78px;padding:10px 14px;text-align:left;background:#151519;color:#e4e3dd;font-size:15px;line-height:1.35;display:flex;flex-direction:column;justify-content:space-between;animation:nodein .5s}@keyframes nodein{from{opacity:0}}
 .gnode span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.gnode code{font-size:11.5px;color:#7f7f8b}
@@ -124,3 +124,4 @@ body[data-at="debug-page"] #memory{opacity:.35}#debug-page{height:calc(100dvh - 
 @media(max-width:1000px){#debug-page{height:auto}#dbody{grid-template-columns:minmax(0,1fr);height:auto}.dleft{order:2}#dgraph{height:62vh}.dright{order:1}.bar-top nav{overflow-x:auto}.bar-top nav a{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){#debug-page .gnode{animation:none}}
 .turnx.why2{font-size:16px;color:var(--ash)}.turnx.why2 .ill{margin-top:8px}
+.node.new .thought{text-decoration:none!important;color:#9db5ff}
