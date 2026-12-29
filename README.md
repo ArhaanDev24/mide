@@ -71,7 +71,7 @@ On 32 examples written after the thresholds were fixed (`bench/detect_test.py`),
 
 Bridges are written by a second pass that never sees the flagged text, checked by the same monitors, and ranked by how likely the model was to write them itself. They are marked as bridges everywhere, and every original stays in a hash-chained log (`mide audit verify`).
 
-## Five things it does while a model thinks
+## What it does while a model thinks
 
 | | What it does | Measured |
 |---|---|---|
@@ -89,7 +89,7 @@ We expected a mixed jury to win. It didn't, by much. On 44 bad and 44 good steps
 
 | Critics | Bad steps caught | False alarms | Memory |
 |---|---|---|---|
-| Qwen3-1.7B with three briefs (default) | 33 of 44 | 1 of 44 | 4 GB |
+| Qwen3-1.7B with three briefs (the default once critics are on) | 33 of 44 | 1 of 44 | 4 GB |
 | SmolLM2-1.7B, Phi-3-mini and Granite-2B (`jury`) | 33 of 44 | 0 of 44 | 16 GB |
 | Phi-3-mini, Llama-3.2-1B and Qwen2.5-1.5B | 28 of 44 | 5 of 44 | 13 GB |
 
