@@ -10,7 +10,7 @@ It checks a model before you use it, reads its reasoning one step at a time, cut
 
 *27 seconds, a real run with Qwen3-0.6B. Waiting is sped up where marked. Click for the full-quality video.*
 
-**[Watch it being used, from install to a caught thought](site/art/howto.mp4)** (65 seconds). The [docs](site/docs.html) are part of the website.
+**[Watch it being used, from install to a caught thought](site/art/howto.mp4)** (61 seconds). The [docs](site/docs.html) are part of the website.
 
 ## Install
 

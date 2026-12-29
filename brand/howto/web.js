@@ -15,8 +15,8 @@ const out = process.argv[2], site = process.argv[3];
     }
     await rest(120);
   }
-  mark('answer'); await rest(5600); await p.click('text=See how it thought'); await p.waitForSelector('.gnode'); mark('graph'); await rest(2600);
-  if (await p.locator('.gnode.new').count()) { await p.locator('.gnode.new').first().click(); await rest(500); mark('pair'); await rest(4800); await p.screenshot({ path: path.join(out, 'debugger.png') }); }
+  mark('answer'); await rest(5600); await p.click('text=See how it thought'); await p.waitForSelector('.gnode'); mark('graph'); await rest(1800);
+  if (await p.locator('.gnode.new').count()) { mark('pair'); await rest(5200); }
   await p.click('nav >> text=Check a model'); mark('check'); await rest(2400); await p.click('nav >> text=Settings'); mark('settings'); await rest(3000); mark('end'); await rest(300);
   const answer = await p.evaluate(() => [...document.querySelectorAll('.turn.answer')].at(-1).textContent); console.log(answer);
   await c.close(); const v = fs.readdirSync(out).find(f => f.endsWith('.webm') && f != 'web.webm'); fs.renameSync(path.join(out, v), path.join(out, 'web.webm')); fs.writeFileSync(path.join(out, 'web.json'), JSON.stringify(marks)); await b.close(); console.log('DONE');

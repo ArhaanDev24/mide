@@ -172,7 +172,10 @@ function drawInspector() {
 $('duse').onclick = () => act($('duse'), async () => { await post('/api/chat/switch', { turn, line }); refresh(); });
 
 window.Debugger = {
-  open() { moved = false; refresh(); }, soon,
+  async open() {  // on the thought that was cut, if there is one
+    moved = false; await refresh(); if (!T() || picked) return;
+    const cut = L().path.findLast(id => T().steps[id]?.note.cut.length); if (cut) pick(cut);
+  }, soon,
   flagged(on) { $('dask').hidden = !on; },
 };
 addEventListener('resize', () => { if (!$('debug-page').hidden && !moved && T()) fit(); });

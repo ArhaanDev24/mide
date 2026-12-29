@@ -68,5 +68,5 @@ function PatternFlat(canvas) {
   function frame(t) { requestAnimationFrame(frame); if (t - last < 66 || +canvas.style.opacity < .02) return; const dt = Math.min(.12, (t - last) / 1000); last = t; time += dt; dark += (want - dark) * Math.min(1, dt * 1.6); eye.x += (tx - eye.x) * dt * 1.6; eye.y += (ty - eye.y) * dt * 1.6; draw(); }
   const size = () => { const d = Math.min(devicePixelRatio || 1, 1.5); w = innerWidth; h = canvas.clientHeight; if (canvas.width == Math.round(w * d) && Math.abs(canvas.height - h * d) < 2) return; canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); c.setTransform(d, 0, 0, d, 0, 0);
     if (!grain) { const g = document.createElement('canvas'); g.width = g.height = 200; const x = g.getContext('2d'), o = x.createImageData(200, 200); for (let i = 0; i < o.data.length; i += 4) { o.data[i] = o.data[i + 1] = o.data[i + 2] = rnd() > .5 ? 255 : 0; o.data[i + 3] = rnd() * 30; } x.putImageData(o, 0, 0); grain = c.createPattern(g, 'repeat'); } draw(); };
-  const box = new ResizeObserver(size); box.observe(canvas); size();   return { night(k) { if (dark != k) { dark = k; draw(); } }, show() {} };
+  const box = new ResizeObserver(size); box.observe(canvas); size();   return { night(k) { if (dark != k) { dark = k; draw(); } }, show() {}, flat: true };
 }

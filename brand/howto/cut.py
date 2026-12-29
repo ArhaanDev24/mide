@@ -33,10 +33,12 @@ def piece(source, start, length, name, fast):
 term = json.loads((d / "term-marks.json").read_text())
 for (a, name), (b, _) in zip(term, term[1:]):
     piece(["-framerate", 15, "-i", d / "tf/%05d.jpg"], a, b - a, name, name == "look" and b - a > 7)
-web = json.loads((d / "web.json").read_text())
-for (a, name, fast), (b, *_) in zip(web, web[1:]):
-    if b - a > 0.25:
-        piece(["-i", d / "web.webm"], a, b - a, name, fast)
+for take in ("web", "tail"):  # the ending can be a second take on the same conversation
+    if (d / f"{take}.json").exists():
+        marks = json.loads((d / f"{take}.json").read_text())
+        for (a, name, fast), (b, *_) in zip(marks, marks[1:]):
+            if b - a > 0.25:
+                piece(["-i", d / f"{take}.webm"], a, b - a, name, fast)
 (d / "join.txt").write_text("\n".join(parts))
 run("-f", "concat", "-safe", 0, "-i", d / "join.txt", "-c", "copy", "-movflags", "+faststart", out)
 print(len(parts), "parts", subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration,size", "-of", "csv=p=0", str(out)], text=True).strip())

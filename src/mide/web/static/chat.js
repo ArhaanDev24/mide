@@ -18,7 +18,8 @@ const ground = Pattern($('ground'), { fps: 14, careful: kept.get('motion') != 'a
 function Wave(size = 26) {
   const NS = 'http://www.w3.org/2000/svg', v = document.createElementNS(NS, 'svg'), l = document.createElementNS(NS, 'path'); v.setAttribute('viewBox', '0 0 60 24'); v.setAttribute('class', 'wave'); v.setAttribute('aria-hidden', 'true'); v.style.height = size + 'px'; v.append(l);
   const draw = t => { let d = ''; for (let x = 0; x <= 60; x += 3) d += (x ? 'L' : 'M') + x + ' ' + (12 + Math.sin(x * .16 - t * .0042) * 5.2 * Math.sin(x / 60 * Math.PI) + Math.sin(x * .07 + t * .0019) * 3 * Math.sin(x / 60 * Math.PI)).toFixed(1); l.setAttribute('d', d); };
-  let last = 0; const run = t => { if (!v.isConnected && last) return; if (t - last > 45) { last = t; draw(t); } requestAnimationFrame(run); }; draw(700); if (!still) requestAnimationFrame(run); return v;
+  // slower on a computer without a graphics chip, where every frame would take time from the model
+  let seen = false; const every = ground.flat ? 160 : 45, run = () => { if (v.isConnected) seen = true; else if (seen) return; if (!document.hidden && v.getClientRects().length) requestAnimationFrame(draw); setTimeout(run, every); }; draw(700); if (!still) run(); return v;
 }
 
 // pages

@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import inspect
+import re
+import time
 import warnings
+from functools import lru_cache
+from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
@@ -11,6 +15,41 @@ from transformers.utils import logging
 from .loop import CALL, END_CALL, END_THINK, MARKERS, THINK, LoopBackend, sample, strip
 
 logging.disable_progress_bar()
+
+
+def free_memory() -> float | None:
+    """GB that could be used right now, where the system says."""
+    try:
+        m = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
+        return int(m[1]) / 1e6 if m else None
+    except OSError:
+        return None  # Mac and Windows
+
+
+def room_for(size: float) -> bool:
+    """Whether a model of `size` GB can take twice that, and still leave room for the safety models."""
+    free = free_memory()
+    return size <= 2.2 if free is None else free - size > 3
+
+
+@lru_cache(1)
+def faster_in_full() -> bool:
+    """Half-size numbers save memory, but most processors have no instructions for them and are several times
+    slower. This tries both for a moment, on the two things a model does: reading many words and writing one."""
+    took = {}
+    with torch.inference_mode():
+        for kind in (torch.bfloat16, torch.float32):
+            layers = [torch.ones(2048, 1024, dtype=kind) for _ in range(12)]
+            many, one = torch.ones(48, 1024, dtype=kind), torch.ones(1, 1024, dtype=kind)
+            best = 9e9
+            for _ in range(4):
+                t = time.perf_counter()
+                for w in layers:
+                    torch.nn.functional.linear(many, w)
+                    torch.nn.functional.linear(one, w)
+                best = min(best, time.perf_counter() - t)
+            took[kind] = best
+    return took[torch.float32] * 1.3 < took[torch.bfloat16]
 
 
 class SharedModel:
@@ -26,6 +65,10 @@ class SharedModel:
         self.model = AutoModelForCausalLM.from_pretrained(name, dtype=torch.float32 if "gguf_file" in load else torch.bfloat16,
                                                           trust_remote_code=False, **load)
         self.model.to(self.device).eval()
+        if self.device == "cpu" and self.model.dtype == torch.bfloat16:
+            size = sum(p.numel() for p in self.model.parameters()) * 2 / 1e9
+            if room_for(size) and faster_in_full():
+                self.model.float()
         params = inspect.signature(self.model.forward).parameters
         self._cache_arg = "past_key_values" if "past_key_values" in params else "cache"
 
