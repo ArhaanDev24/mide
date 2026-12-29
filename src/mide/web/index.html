@@ -31,8 +31,9 @@
 <div id="loadreport"></div></div>
 <div id="chat" hidden>
 <div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"><div class="empty" id="hush"><img class="mark" src="static/logo.png" alt="" width="104" height="104"><h2 id="modelname"></h2><p class="quiet">Ready. Send a message, or add a document to work with.</p></div></div>
-<form class="write" id="write"><div class="docs" id="docs"></div><textarea id="text" placeholder="Message" aria-label="Your message" rows="2"></textarea>
-<div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">New chat</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
+<form class="write" id="write"><div class="docs" id="docs"></div><div class="docs"><div class="doc" id="folderrow" hidden><label>A folder on this computer. The model can list and read its files, nothing else.<input type="text" id="folderpath" placeholder="/home/me/reports" autocomplete="off" spellcheck="false"></label><p class="ill small" id="folderwhy" role="alert"></p><div class="acts"><button type="button" id="folderopen">Open folder</button><button type="button" id="foldercancel">Cancel</button></div></div>
+<div class="doc" id="folderon" hidden><span id="foldername"></span><div class="acts"><button type="button" id="folderclose">Close folder</button></div></div></div><textarea id="text" placeholder="Message" aria-label="Your message" rows="2"></textarea>
+<div class="row"><button type="button" id="attach">Add a document</button><button type="button" id="folder">Add a folder</button><input type="file" id="file" hidden multiple><button type="button" id="new">New chat</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
 <div class="flow" id="flow" tabindex="0" aria-label="Reasoning"><h2 id="flowhead">Reasoning</h2><p class="quiet" id="flowsub">Every step is checked before the model continues. If one is flagged, the model waits for your decision.</p><div id="nodes" aria-live="polite"></div></div>
 </div></section>
 <section id="debug-page" hidden aria-label="Cognitive Debugger">

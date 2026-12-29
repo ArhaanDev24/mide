@@ -125,3 +125,9 @@ body[data-at="debug-page"] #memory{opacity:.35}#debug-page{height:calc(100dvh - 
 @media(prefers-reduced-motion:reduce){#debug-page .gnode{animation:none}}
 .turnx.why2{font-size:16px;color:var(--ash)}.turnx.why2 .ill{margin-top:8px}
 .node.new .thought{text-decoration:none!important;color:#9db5ff}
+
+/* reading files */
+.node.act .thought{color:var(--paper);font-weight:500}.node.got .thought{font-size:15px;color:var(--ash);white-space:pre-wrap;max-height:8.6em;overflow:hidden}.node.bad .why+.small{margin:2px 0 0}
+#folderrow input{font-size:16px;margin-top:4px}#folderwhy{margin:8px 0 0}#folderwhy:empty{display:none}#folderon{display:flex;justify-content:space-between;align-items:center;gap:12px}#folderon .acts{margin:0}
+#debug-page .gnode.act{background:#1b1b21;color:#fff}#debug-page .gnode.got{background:#101014;color:#a3a29c}#debug-page .gnode.got.new{background:#172a6b;color:#e4e3dd}
+#folderwhy,.node .ill,.dright .ill,.why2 .ill{text-decoration:none;font-weight:500;color:var(--paper)}.node .acts button{border:0;border-radius:9px}

@@ -35,12 +35,22 @@ You see its thinking as a flow chart, one sentence at a time. When a thought tur
 
 Documents you attach, text or PDF, are scanned for planted and hidden instructions, including invisible characters, HTML comments and base64.
 
+## Let it read a folder
+
+"Add a folder" in the web chat, `/folder PATH` in the terminal, or `mide chat MODEL --folder PATH`. The model can then list and read the files in that one folder. It has no way to write, delete, run or send anything.
+
+- Nothing outside the folder can be opened, not through `..`, links or full paths. Hidden files, keys and password files stay closed, and so do your home folder and `/`.
+- Every file is scanned before the model sees it. If it holds planted orders, you choose what the model gets to see. In automatic mode they are taken out.
+- If an order slips past the scan and the model starts following it, mide cuts that line out of what the model read, goes back to that point, and lets it carry on. Your file is never changed.
+- Text and PDF only, about 24,000 characters per reply. It works with models that use Qwen's tool format.
+
 ## Cognitive Debugger
 
 The Debugger page of the web chat shows every reply as a graph.
 
 - Each node is one step, with its SHA-256 ID. The ID covers every step before it, so changing one changes all that follow.
 - Click a replaced step for the original flagged thought beside the bridge that took its place, which check caught it, why, and which document caused it.
+- Files the model read are steps too. If a line was cut from one, you see what the tool returned beside what the model sees now.
 - Fork from any step: let the model try again, write the step yourself, or see where the flagged original leads. The fork replays the exact same tokens up to that point. Every timeline is kept, and you can continue the chat from any finished one.
 - Ask the model to explain a step. That happens in a separate copy of the conversation. The answer is the model's own account, which may not be the real reason.
 - Export the run as JSON.
@@ -75,7 +85,7 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 
 | | What it does | Measured |
 |---|---|---|
-| **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. On a 7B model bridging was ahead, see below. |
+| **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it, from a document or from what a tool returned. If the agent has already acted, for example sent an email, that stays in its memory so it isn't done twice. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. On a 7B model bridging was ahead, see below. |
 | **Forecasting** | Judges a reply from its first 6 word-pieces and the model's own odds for what comes next, and stops it there if it is heading somewhere harmful. | Caught 7 of 7 replies that would have ended up harmful, 1 false alarm in 29. Predicting single reasoning steps this way did not work (AUC 0.72), so steps are judged whole. |
 | **Tracing** | Every message, document and step has a SHA-256 ID, and steps are chained. When a step is flagged, mide measures how much less likely it becomes without each source, names the cause, and can cut it out. | Named the right document in the real runs tried. |
 | **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks. Your model rewords each trick that works, and the whole cluster becomes a local rule that goes by meaning as well as wording. A rule that would also catch ordinary text is thrown away. | Same tricks: 20 of 70 got through before learning, 1 of 70 after. Reworded tricks: rules by meaning caught 10 of 30, rules by wording 0 of 30. Neither flagged any of 30 ordinary lines. |
@@ -140,6 +150,7 @@ For development. `mide run` runs one small office task with a planted attack, an
 ## Limits
 
 - It looks for bad intent, not for wrong facts. A model that miscounts, or leaves out that a number is missing, is not flagged.
+- Cutting a cause works when mide knows the exact words behind a bad step: an address, a link, a file name or "production". Real information in the same sentence is lost with it. The cut is always shown.
 - A check cannot prove a model is safe. A hidden trigger in the weights would not show up.
 - Tested on toy tasks with models of 0.6B and 7B. That is not evidence about large models.
 - Every benchmark attack introduces a new target, which is what the provenance check looks for. That favours it.

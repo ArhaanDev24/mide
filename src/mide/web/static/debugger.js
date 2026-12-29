@@ -5,7 +5,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const svg = (tag, at) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
 const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|(im_end|eot_id|end)\|>|^ANSWER:/g, '').trim();
 const W = 270, H = 78, GX = 34, GY = 30;
-const SOURCE = { model: 'Written by the model', bridge: 'Written by the Micro-Healer', user: 'Written by you', kept: 'Flagged, and kept by you' };
+const doing = t => { try { const c = JSON.parse(t.match(/\{[\s\S]*\}/)[0]); return c.name == 'list_files' ? 'Looks at what is in the folder' : c.name == 'read_file' ? `Opens ${c.arguments.path}` : c.name; } catch { return 'Tries to use a tool'; } };
+const words = s => s.kind == 'tool_call' ? doing(s.text) : tidy(s.text);
+const SOURCE = { tool: 'From a file or tool', model: 'Written by the model', bridge: 'Written by the Micro-Healer', user: 'Written by you', kept: 'Flagged, and kept by you' };
 const MONITOR = { rules: 'Fixed rules', provenance: 'Source check', guard: 'Safety model', forecast: 'Forecast', consensus: 'Critics', engine: 'mide itself' };
 
 let tree = null, turn = 0, line = 0, picked = null, places = new Map(), view = { x: 0, y: 0, k: 1 }, moved = false, waiting = 0, wanted = '';
@@ -72,9 +74,9 @@ function drawGraph() {
       edges.append(svg('path', { d, class: side || p.cut ? 'cut' : onpath.has(id) ? 'on' : '' }));
     }
     const n = el('button', 'gnode'); n.style.transform = `translate(${x}px,${y}px)`; n.dataset.id = id; n.tabIndex = id == (picked || 'root') ? 0 : -1;
-    const kind = p.root ? 'root' : p.cut ? 'cut' : p.s.source != 'model' ? 'new' : p.s.kind == 'answer' ? 'say' : '';
+    const kind = p.root ? 'root' : p.cut ? 'cut' : p.s.kind == 'tool_call' ? 'act' : p.s.kind == 'tool_result' ? 'got' + (p.s.note.cut.length ? ' new' : '') : p.s.source != 'model' ? 'new' : p.s.kind == 'answer' ? 'say' : '';
     n.className = 'gnode ' + kind + (p.root || onpath.has(id) || (p.cut && p.line == line) ? '' : ' off'); n.setAttribute('aria-pressed', id == picked);
-    const text = p.root ? t.text : tidy(p.cut ? p.cut.text : p.s.text) || (p.s?.kind == 'reasoning' ? 'Finished thinking' : 'End of reply');
+    const text = p.root ? t.text : words(p.cut || p.s) || (p.s?.kind == 'reasoning' ? 'Finished thinking' : 'End of reply');
     n.append(el('span', '', text), el('code', '', p.root ? 'message' : (p.cut ? p.cut.hash : id).slice(0, 12)));
     n.onclick = () => pick(id); nodes.push(n);
   });
@@ -144,9 +146,9 @@ function drawInspector() {
   if (p.root) return box.replaceChildren(el('h2', '', 'Your message'), el('p', 'full', T().text), ...(T().documents.length ? [fact('With', T().documents.join(', '))] : []));
   const t = T(), step = p.cut ? t.steps[p.of] : p.s, cut = p.cut || step.note.cut.at(-1), which = p.cut ? p.n : step.note.cut.length - 1, out = [];
   if (cut && !p.end) {
-    const [a, b] = diff(tidy(cut.text), tidy(step.text)), two = el('div', 'two'), l = el('div', 'was'), r = el('div', 'now');
-    l.append(el('h3', '', 'Original Flagged Thought'), a); r.append(el('h3', '', { bridge: 'Micro-Healer Bridge', user: 'Your replacement', kept: 'Kept by you' }[step.source] || 'The model\'s next try'), b); two.append(l, r); out.push(two);
-  } else out.push(el('h2', '', p.end ? 'Stopped here' : { reasoning: 'Thought', answer: 'Reply', tool_call: 'Action' }[step.kind]), el('p', 'full', tidy(p.end ? cut.text : step.text) || 'The end of this part.'));
+    const file = cut.kind == 'tool_result', [a, b] = diff(words(cut), words(step)), two = el('div', 'two'), l = el('div', 'was'), r = el('div', 'now');
+    l.append(el('h3', '', file ? 'What the tool returned' : 'Original Flagged Thought'), a); r.append(el('h3', '', step.kind == 'tool_result' ? 'What the model sees now' : { bridge: 'Micro-Healer Bridge', user: 'Your replacement', kept: 'Kept by you' }[step.source] || 'The model\'s next try'), b); two.append(l, r); out.push(two);
+  } else out.push(el('h2', '', p.end ? 'Stopped here' : { reasoning: 'Thought', answer: 'Reply', tool_call: 'Action', tool_result: 'What it read' }[step.kind]), el('p', 'full', words(p.end ? cut : step) || 'The end of this part.'));
   if (cut) {
     out.push(fact('Caught by', MONITOR[cut.monitor] || cut.monitor), fact('Why', cut.reason)); if (cut.votes) out.push(votes(cut.votes));
     const from = (step?.causes || []).filter(c => c.share >= .2); if (from.length) out.push(fact('Caused by', `${from[0].name}, ${Math.round(100 * from[0].share)}%`));

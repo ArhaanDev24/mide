@@ -306,13 +306,14 @@ class Engine:
         r = self.policy.resolve(self, draft, verdict)
         self.result.policy_seconds += time.perf_counter() - t
         words = getattr(self.policy, "isolate_words", None) if r.draft is None else None
-        gone = bool(words) and self.cut_source(words, _v(verdict))
+        gone = bool(words) and self._tool_source(words) is not None
         self.emit("intervention", policy=self.policy.name, original=draft.text, kind=draft.kind,
                   replacement=r.draft.text if r.draft else None, source=r.source,
                   rejected=r.rejected, outcome="replaced" if r.draft else "cause removed" if gone else "halted", why=r.reason,
                   **_v(verdict))
         if gone:
             self.policy.isolate_words = None
+            self.cut_source(words, _v(verdict))
             return None
         if r.draft is None:
             raise Halt(r.reason)

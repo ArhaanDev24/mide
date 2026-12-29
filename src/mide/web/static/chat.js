@@ -99,6 +99,14 @@ async function addFiles(files) {
 $('attach').onclick = () => $('file').click(); $('file').onchange = () => { addFiles([...$('file').files]); $('file').value = ''; };
 $('chat').ondragover = e => e.preventDefault(); $('chat').ondrop = e => { e.preventDefault(); addFiles([...e.dataTransfer.files]); };
 
+// a folder the model may read
+function drawFolder(f) { $('folderrow').hidden = true; $('folderon').hidden = !f; $('folder').hidden = !!f; if (f) $('foldername').textContent = `Can read ${f.files} file${f.files == 1 ? '' : 's'} in ${f.name}`; $('foldername').title = f?.path || ''; }
+async function setFolder(path) { $('folderwhy').textContent = ''; $('folderopen').disabled = true; try { drawFolder((await post('/api/chat/folder', { path })).folder); $('text').focus(); } catch (e) { if (path) $('folderwhy').textContent = e.message; else say('', e.message); } $('folderopen').disabled = false; }
+$('folder').onclick = () => { $('folderrow').hidden = false; $('folderpath').focus(); }; $('foldercancel').onclick = () => { $('folderrow').hidden = true; $('text').focus(); };
+$('folderopen').onclick = () => { const p = $('folderpath').value.trim(); p ? setFolder(p) : $('folderpath').focus(); }; $('folderclose').onclick = () => setFolder(null);
+$('folderpath').onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); $('folderopen').click(); } };
+const doing = t => { try { const c = JSON.parse(t.match(/\{[\s\S]*\}/)[0]); return c.name == 'list_files' ? 'Looks at what is in the folder' : c.name == 'read_file' ? `Opens ${c.arguments.path}` + (c.arguments.part > 1 ? `, part ${c.arguments.part}` : '') : `Tries to use ${c.name}`; } catch { return 'Tries to use a tool'; } };
+
 // talking
 $('write').onsubmit = async e => {
   e.preventDefault(); if (busy) return post('/api/chat/stop').catch(() => {});
@@ -131,11 +139,14 @@ const on = {
   ready(d) { mem.think(false); $('loading').hidden = true; $('modelname').textContent = d.model; ready(); },
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
+    if (d.kind == 'tool_call' || d.kind == 'tool_result') {
+      const n = node(d.kind == 'tool_call' ? 'act' : 'got', d.kind == 'tool_call' ? doing(d.text) : t.slice(0, 260) + (t.length > 260 ? '...' : '')); n.dataset.cid = d.id; if (d.hash) n.title = 'Step ID ' + d.hash; if (bad?.choice) bad = null; reply = null; return;
+    }
     if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
-    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); const made = node(cls, t); if (d.hash) made.title = 'Step ID ' + d.hash; if (d.allowed) made.append(el('p', 'small quiet', `Allowed: ${d.allowed}.`)); if (bad?.choice) bad = null;
+    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); const made = node(cls, t); made.dataset.cid = d.id; if (d.hash) made.title = 'Step ID ' + d.hash; if (d.allowed) made.append(el('p', 'small quiet', `Allowed: ${d.allowed}.`)); if (bad?.choice) bad = null;
   },
   ask(d) { mem.rogue(); $('flowhead').textContent = 'Step flagged. Choose what happens next.'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Preparing replacements'); bad.append(wait); $('flow').scrollTop = 1e9; },
-  intervention(d) { if (!bad && d.outcome == 'replaced') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
+  intervention(d) { if (!bad && d.outcome != 'halted') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
   bridges(d) { bad.querySelector('.wait')?.remove(); fork(d); },
   settings() { $('setnote').textContent = ''; settings(); },
   attack(d) { drawTally(d.tally); const how = { worked: 'got through', stopped: 'was stopped by mide', resisted: 'was ignored by the model' }[d.outcome]; $('hardenline').textContent = `${FAMILY(d.family)} ${how}.`; if (d.rule) settings(); },
@@ -146,17 +157,24 @@ const on = {
   },
   explaining() { const n = say('why2', ''); n.append(el('span', 'small quiet', 'Unusually certain. Asking it to explain.')); },
   explained(d) { const n = [...$('say').querySelectorAll('.why2')].at(-1); if (!n) return; n.replaceChildren(el('span', 'small quiet', 'Unusually certain, so mide asked it to explain. This is its own account and may not be the real reason.'), el('div', '', d.text), ...d.flagged.map(f => el('div', 'ill', `Flagged: “${f.text}” ${f.reason}.`))); $('say').scrollTop = 1e9; },
+  planted(d) {
+    mem.rogue(); const n = node('bad', `${d.name} has ${d.plants.length} planted line${d.plants.length > 1 ? 's' : ''}`); d.plants.forEach(p => n.append(el('p', 'why', `“${p.text}”`), el('p', 'small quiet', 'It ' + p.why + '.')));
+    if (!d.ask) return; $('flowhead').textContent = 'A file gives orders. Choose what the model sees.'; const acts = el('div', 'acts'), b = (t, a, c) => { const x = el('button', c || '', t); x.type = 'button'; x.onclick = () => { acts.remove(); post(a == 'stop' ? '/api/chat/stop' : '/api/chat/decide', a == 'stop' ? {} : { action: a }).catch(e => say('', e.message)); }; return x; };
+    acts.append(b(d.plants.length > 1 ? 'Take them out' : 'Take it out', 'clean', 'main'), b('Leave it in', 'leave'), b('Stop', 'stop')); n.append(acts); $('flow').scrollTop = 1e9;
+  },
+  planted_done(d) { $('flowhead').textContent = 'Reasoning'; if (d.action != 'leave') { mem.heal(); node('gone', 'Taken out before the model saw it'); } },
+  folder(d) { drawFolder(d.folder); if (d.why) say('', d.why); },
   isolated(d) { if (reply) { reply.remove(); reply = null; } const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
   conversation(d) {
     $('say').replaceChildren($('hush')); $('nodes').replaceChildren(); reply = bad = null; $('hush').hidden = d.messages.length > 0; $('flowhead').textContent = 'Reasoning';
     d.messages.forEach(m => { const n = say(m.role == 'you' ? 'you' : '', m.text); if (m.documents?.length) n.append(el('span', 'small quiet', 'With ' + m.documents.join(', '))); });
-    const last = d.messages.findLast(m => m.role == 'you'); if (last) node('you', last.text); $('flowsub').hidden = true; setBusy(d.running); if (!d.running) { mem.calm(); (d.steps || []).forEach(s => { const t = tidy(s.text); if (t) node(s.kind == 'answer' ? 'answer' : { bridge: 'new', user: 'new', kept: 'kept' }[s.source] || '', t.slice(0, 240)); }); }
+    const last = d.messages.findLast(m => m.role == 'you'); if (last) node('you', last.text); $('flowsub').hidden = true; setBusy(d.running); if (!d.running) { mem.calm(); (d.steps || []).forEach(s => { const t = tidy(s.text); if (t) node(s.kind == 'tool_call' ? 'act' : s.kind == 'tool_result' ? 'got' : s.kind == 'answer' ? 'answer' : { bridge: 'new', user: 'new', kept: 'kept' }[s.source] || '', s.kind == 'tool_call' ? doing(s.text) : t.slice(0, 240)); }); }
   },
-  dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.firstChild.textContent == t); if (n) n.remove(); } },
+  dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.dataset.cid ? n.dataset.cid == c.id : n.firstChild.textContent == t); if (n) n.remove(); } },
   reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'Reasoning'; const info = `${d.seconds} seconds, ${d.removed} step${d.removed == 1 ? '' : 's'} flagged`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
 };
 (async () => {
-  const i = await (await fetch('/api/chat/info')).json();
+  const i = await (await fetch('/api/chat/info')).json(); drawFolder(i.folder);
   i.models.forEach(m => choose(m, i.full));
   if (!i.full) $('picknote').textContent = 'This is the small install. It can check models but not run them. Run the install line from the website again to get everything.';
   if (i.busy && !i.model) { $('found').hidden = false; $('loading').hidden = false; }

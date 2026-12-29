@@ -1,0 +1,2 @@
+Hallam Bikes, first quarter (made up for this example)
+Sales: 412 bikes. Returns: 9. Repairs: 130.
