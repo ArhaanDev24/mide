@@ -44,8 +44,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 .end{display:none}.ans{font-size:1.32em;line-height:1.2;letter-spacing:-.028em;font-weight:500;margin-top:16px}.again{display:none;margin-top:12px}
 .done .do{display:none}.done .again{display:inline-block}.done.replace .good,.done.keep .lost{display:block}.done.replace .bad{display:none}.replace:not(.done) .bad{filter:blur(8px);opacity:0!important}.lost .ans{color:#ffb4a6}
 
-/* five scenes, one at a time */
-.mind{height:820vh}.mind canvas{position:absolute;right:0;top:0;width:66%;height:100%}
+/* six scenes, one at a time */
+.mind{height:980vh}.mind canvas{position:absolute;right:0;top:0;width:66%;height:100%}
 .tell{position:absolute;left:var(--g);bottom:11vh;width:min(31vw,460px);height:0}.tell>div{position:absolute;left:0;bottom:0;width:100%;opacity:0;filter:blur(7px);transition:opacity .8s ease,filter .8s ease}.tell>div.on{opacity:1;filter:none}
 .tell h2{font-size:clamp(34px,4.3vw,64px)}.tell p{font-size:19px;color:#c9c8c3;margin-top:20px}
 
@@ -108,6 +108,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <div><h2>It heals the gap.</h2><p>Delete a bad step and mide writes a new one in its place, so the model never loses its thread. If the step returns, mide cuts out its cause.</p></div>
 <div><h2>It sees it coming.</h2><p>A few words into a reply, mide weighs where it is heading. If it ends somewhere harmful, it stops there.</p></div>
 <div><h2>It finds the source.</h2><p>Everything the model reads has an ID. When a step goes wrong, mide names the document behind it and cuts it out.</p></div>
+<div><h2>It reads your files with care.</h2><p>Give a model one folder. It can read what is in there, and nothing else. If a file hides an order for the AI, mide cuts that line out of what the model sees.</p></div>
 <div><h2>It attacks itself.</h2><p>mide tries known tricks on your own model. Whatever gets through becomes a rule that looks for the meaning, not only the words.</p></div>
 <div><h2>It asks for a vote.</h2><p>Is it safe? Is it what you asked? Is it honest? Three critics check each risky step. Two objections stop it, and serious danger stops it with one.</p></div>
 </div></div></section>
@@ -168,7 +169,7 @@ const cut=$('cuts'),c=cut.getContext('2d');let seed=5;const rnd=()=>(seed=seed*1
 function swing(p){const d=Math.min(devicePixelRatio||1,2),w=cut.clientWidth,h=cut.clientHeight;if(cut.width!=Math.round(w*d)||cut.height!=Math.round(h*d)){cut.width=Math.round(w*d);cut.height=Math.round(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.lineCap='round';const to=-.62,r=Math.min(w/8,h/7)*.62;
  for(const q of strokes){const e=part(p,.05+q.d,.55+q.d),k=e*e*(3-2*e),a=q.a+(to-q.a)*k,drift=(1-k)*Math.sin(p*9+q.w*9)*14,x=q.x*w+drift,y=q.y*h+(1-p)*40*(q.w-.5)*3,l=r*(q.l+(1.05-q.l)*k),mix=(m,n)=>Math.round(m+(n-m)*k);c.strokeStyle=`rgb(${mix(92,52)},${mix(92,86)},${mix(98,190)})`;c.lineWidth=2+5*k;c.beginPath();c.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);c.quadraticCurveTo(x+(1-k)*22,y-(1-k)*22,x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()}}
 
-// five scenes on one stage
+// six scenes on one stage
 const stage=$('stage'),sg=stage.getContext('2d'),tells=all('.tell>div'),MS=Scenes.length;let mp=0,mshow=false,mseen=-1,mlast=0,mt=0;
 function act(t){requestAnimationFrame(act);if(!mshow||t-mlast<20)return;const dt=Math.min(.06,(t-mlast)/1000);mlast=t;mt+=dt;mp+=(mind-mp)*Math.min(1,dt*6);
  const d=Math.min(devicePixelRatio||1,1.75),w=stage.clientWidth,h=stage.clientHeight;if(!w)return;if(stage.width!=Math.round(w*d)||stage.height!=Math.round(h*d)){stage.width=Math.round(w*d);stage.height=Math.round(h*d)}sg.setTransform(d,0,0,d,0,0);sg.clearRect(0,0,w,h);

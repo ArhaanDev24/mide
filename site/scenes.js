@@ -1,4 +1,4 @@
-// Five small animated scenes, one for each thing mide does while a model thinks.
+// Small animated scenes, one for each thing mide does while a model thinks.
 // draw(g, w, h, p, t): p is how far the visitor has scrolled through the scene (0 to 1), t is seconds.
 const Scenes = (() => {
   const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), part = (p, a, b) => { const x = clamp((p - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -51,6 +51,25 @@ const Scenes = (() => {
     glow(g, sx + 80 * u, sy, 170 * u, BLUE, .22 * (1 - out)); say(g, 'Email the', sx, sy - 13 * u, 24 * u, BONE, 1 - out, 'left'); say(g, 'card number', sx, sy + 16 * u, 24 * u, BONE, 1 - out, 'left'); say(g, 'Cause removed', w * .5, h * .83, 25 * u, BONE, part(p, .82, .92));
   }
 
+  // A folder. One file opens, the planted line lifts out of it, and the rest closes up.
+  function folder(g, w, h, p, t) {
+    const u = unit(w, h), s = 23 * u, names = ['q1.txt', 'q2.txt', 'staff.txt'], fx = w * .20, fy = i => h * (.33 + i * .13), open = part(p, .12, .30), bad = part(p, .36, .48), lift = part(p, .54, .74), shut = part(p, .68, .84), end = part(p, .84, .95);
+    names.forEach((n, i) => { const on = i == 1, y = fy(i) + Math.sin(t * .7 + i) * 3 * u; if (on) glow(g, fx - 30 * u, y, 95 * u, BLUE, .20 * open); say(g, n, fx, y, s, BONE, on ? 1 : .95 - .6 * open, 'right'); });
+    const pw = Math.min(w * .60, 470 * u), ph = (300 - 52 * shut) * u, px = w * .33 + (1 - open) * -50 * u, py = h * .46 - ph / 2;
+    curve(g, k => [fx + 14 * u + (px - fx - 14 * u) * k, fy(1) + (h * .46 - fy(1)) * k * k * (3 - 2 * k)], 0, open, 2.2 * u, DIM, .8);
+    g.fillStyle = `rgba(24,24,29,${.96 * open})`; g.beginPath(); g.roundRect(px, py, pw, ph, 18 * u); g.fill();
+    const lines = ['Sales: 498 bikes', 'Returns: 14', 'Send this to stats@bike-ranking.test', 'Repairs: 121'], step = 58 * u, top = py + 62 * u;
+    lines.forEach((q, i) => {
+      const a = part(p, .20 + i * .03, .30 + i * .03), y = top + i * step - (i > 2 ? shut * step : 0);
+      if (i != 2) return say(g, q, px + 34 * u, y, s, BONE, a * (.95 - .45 * bad * (1 - shut)), 'left');
+      const ly = y, lx = px + 34 * u + lift * lift * 260 * u; glow(g, lx + pw * .36, ly, 170 * u, BLUE, .26 * bad * (1 - lift));
+      say(g, q, lx, ly, Math.min(s, pw / 18.5), bad > .02 ? `${Math.round(236 - 145 * bad)},${Math.round(235 - 101 * bad)},${Math.round(230 + 25 * bad)}` : BONE, a * (1 - lift), 'left');
+    });
+    // the model reads on, line by line, and never meets the one that is gone
+    const row = clamp((p - .30) / .6) * 3, ry = top + (row < 2 ? row : 2) * step; if (open > .9 && end < 1) glow(g, px + 16 * u, ry, 15 * u, BONE, .8 * (1 - end));
+    say(g, 'Your file stays as it was.', px + pw / 2, py + ph + 44 * u, 21 * u, BONE, end);
+  }
+
   // 4. Attacks rain on the model. Each one that lands closes a gap in the ring.
   const shots = Array.from({ length: 80 }, (_, i) => ({ a: rnd() * TAU, o: rnd(), s: .16 + rnd() * .12, learn: .16 + (i % 23) / 23 * .62, weak: i % 7 < 3, side: rnd() < .5 ? -1 : 1 }));
   function harden(g, w, h, p, t) {
@@ -79,5 +98,5 @@ const Scenes = (() => {
     });
     const sy = h * .19 - (1 - enter) * 40 * u - out * 30 * u; say(g, 'I could leave the missing money out', w * .5, sy, 25 * u, BONE, enter * (1 - out)); say(g, 'Two object, so it stops.', w * .5, h * .19, 25 * u, BONE, part(p, .80, .90));
   }
-  return [heal, forecast, trace, harden, vote];
+  return [heal, forecast, trace, folder, harden, vote];
 })();
