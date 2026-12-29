@@ -4,7 +4,7 @@ function Engrave(canvas, plates) {
   const vs = `#version 300 es
   in vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`;
   const fs = `#version 300 es
-  precision highp float;out vec4 o;uniform sampler2D A,B;uniform vec2 res,at,eye;uniform float t,p,on,px,asA,asB,size,wide;uniform int mode;
+  precision highp float;out vec4 o;uniform sampler2D A,B;uniform vec2 res,at,eye;uniform float t,p,on,px,asA,asB,size,wide,beat;uniform int mode;
   float h(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
   float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
   float fbm(vec2 q){return n(q)*.55+n(q*2.1+7.)*.28+n(q*4.3+3.)*.17;}
@@ -13,7 +13,7 @@ function Engrave(canvas, plates) {
   float ink(sampler2D T,vec2 u,float g,float lod){vec2 e=min(u,1.-u);float m=S(0.,.16,e.x+(n(u*7.)-.5)*.07)*S(0.,.13,e.y+(n(u*7.+9.)-.5)*.07)*S(.62,.36,length((u-.5)*vec2(1.,.92))+(n(u*4.+2.)-.5)*.10);return pow(textureLod(T,clamp(u,.002,.998),lod).r,g)*m;}
   vec2 on_(vec2 f,vec2 c,float s,float as){vec2 q=(f-at*res)/(res.y*s);return c+vec2(q.x/as,-q.y);}
   void main(){
-    vec2 f=gl_FragCoord.xy,q=(f-at*res)/res.y;float L=0.,F=0.,dim=1.,hot=0.;
+    vec2 f=gl_FragCoord.xy,q=(f-at*res)/res.y;float L=0.,F=0.,dim=1.,hot=0.,bend=1.;
     vec2 sway=vec2(sin(t*.23),cos(t*.19))*.006+eye*.012;q+=sway;f+=sway*res.y;
     float w=fbm(q*2.6+vec2(0.,t*.035)),breath=1.+.012*sin(t*.55);
     if(mode==0){ // a face tears open. A calmer one grows out of the hole
@@ -43,11 +43,20 @@ function Engrave(canvas, plates) {
     }else{ // a face in the dark that notices you
       vec2 c=mode==6?vec2(.56,.46):mode==7?vec2(.42,.34):vec2(.53,.44);vec2 a=on_(f,c,size*breath,asA);
       if(mode==6){vec2 g=a-vec2(.685,.475);a+=eye*vec2(-.010,.008)*exp(-dot(g,g)*420.);}
-      L=ink(A,a,mode==8?2.3:1.12,0.);F=ink(A,a,1.1,4.);dim=mode==7?.95:1.;
+      L=ink(A,a,mode==8?2.3:1.12,0.);F=ink(A,a,1.1,4.);dim=mode==7?.95:1.;if(mode==8)bend=S(.30,.86,p);
     }
     // the lines: they bend around the form, and grow thick where there is light
-    float gap=(res.x<900.*px?4.6:5.6)*px,s=(f.y+f.x*.30)/gap+F*7.5+(w-.5)*13.+sin(q.x*5.+t*.12)*1.6,e=abs(fract(s)-.5)*2.,aa=fwidth(s)*1.35;L=clamp(L*dim,0.,1.);if(mode<6||mode==7){vec2 z=gl_FragCoord.xy/res;float quiet=res.x>res.y?S(.24,.50,z.x+z.y*.10):S(.36,.52,z.y);L*=mix(.10,1.,quiet);}
-    float W=clamp(L*1.02,0.,.97),line=S(W+aa,W-aa,e)*step(.015,L),v=L*.40+line*(.16+.62*L)+hot;v+=(h(f+fract(t))-.5)*.05*S(.0,.2,L);v=clamp(v,0.,1.)*on;
+    float gap=(res.x<900.*px?4.6:5.6)*px,s=(f.y+f.x*.30)/gap+F*7.5+(w-.5)*13.+sin(q.x*5.+t*.12)*1.6,e=abs(fract(s)-.5)*2.,aa;
+    if(mode==8){ // one line, then many, then a face
+      vec2 z=gl_FragCoord.xy/res,m=(z-(eye*.5+.5))*vec2(res.x/res.y,1.);float mid=.51,from=length((z-vec2(.5,.16))*vec2(res.x/res.y,1.)),wave=exp(-pow((from-beat*.62)*5.,2.))*exp(-beat*.65);
+      s=(gl_FragCoord.y-mid*res.y)/gap+.5+bend*(F*8.+(w-.5)*9.+sin(q.x*5.+t*.12)*1.2)+wave*3.4*S(.2,.5,p)+1.6*exp(-dot(m,m)*26.)*S(.25,.5,p);e=abs(fract(s)-.5)*2.;hot=wave;
+    }
+    aa=fwidth(s)*1.35;L=clamp(L*dim,0.,1.);if(mode<6||mode==7){vec2 z=gl_FragCoord.xy/res;float quiet=res.x>res.y?S(.24,.50,z.x+z.y*.10):S(.36,.52,z.y);L*=mix(.10,1.,quiet);}if(mode==8)L*=mix(.06,1.,S(.24,.50,gl_FragCoord.y/res.y));
+    float W=clamp(L*1.02,0.,.97),line=S(W+aa,W-aa,e)*step(.015,L),v=L*.40+line*(.16+.62*L)+hot;v+=(h(f+fract(t))-.5)*.05*S(.0,.2,L);if(mode==8){
+      vec2 z=gl_FragCoord.xy/res;float row=abs(z.y-.51),first=S(1.1*gap/res.y,.2*gap/res.y,row),R=pow(S(.17,.62,p),1.8)*.62,seen=S(R+.004,R-.03,row),drawn=S(0.,.03,.62*S(0.,.17,p)-abs(z.x-.5));
+      float thin=S(.13+aa,.13-aa,e)*(.16+.30*(1.-bend))*S(.62,.30,abs(z.x-.5))*(1.-bend*.72)*mix(.35,1.,S(.10,.40,z.y));v=v-hot+max(seen*thin,0.)+hot*line*1.25;v*=max(seen,.0);v=max(v,first*drawn*(1.-S(.35,.6,p))*S(.5,.2,abs(z.x-.5)));
+    }
+    v=clamp(v,0.,1.)*on;
     float veil=clamp(max(S(.0,.10,L+F*.8),.0),0.,1.)*on;
     // away from the text, the plate keeps its own darkness. Over the pattern it only covers where it has something to show
     o=vec4(vec3(.925,.918,.890)*v,max(v,wide*on*veil));
@@ -55,7 +64,7 @@ function Engrave(canvas, plates) {
   const make = (k, s) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
   const P = gl.createProgram(); gl.attachShader(P, make(gl.VERTEX_SHADER, vs)); gl.attachShader(P, make(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(P)); gl.useProgram(P);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.bindAttribLocation(P, 0, 'a'); gl.vertexAttribPointer(gl.getAttribLocation(P, 'a'), 2, gl.FLOAT, false, 0, 0);
-  const U = {}; for (const n of ['A', 'B', 'res', 'at', 'eye', 't', 'p', 'on', 'px', 'asA', 'asB', 'size', 'wide', 'mode']) U[n] = gl.getUniformLocation(P, n); gl.uniform1i(U.A, 0); gl.uniform1i(U.B, 1);
+  const U = {}; for (const n of ['A', 'B', 'res', 'at', 'eye', 't', 'p', 'on', 'px', 'asA', 'asB', 'size', 'wide', 'beat', 'mode']) U[n] = gl.getUniformLocation(P, n); gl.uniform1i(U.A, 0); gl.uniform1i(U.B, 1);
   const kept = {};
   const plate = name => {
     if (kept[name]) return kept[name]; const k = kept[name] = { ready: false, as: 1 }, i = new Image;
@@ -63,10 +72,10 @@ function Engrave(canvas, plates) {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); k.as = i.width / i.height; k.ready = true; };
     i.src = plates[name]; return k;
   };
-  let want = { mode: 6, a: 'mystery', p: 0, on: 0, x: .7, y: .5, size: 1, wide: 0 }, now = null, p = 0, on = 0, last = 0, time = 0, ex = 0, ey = 0, mx = 0, my = 0, clear = true, fine = 1, slow = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let want = { mode: 6, a: 'mystery', p: 0, on: 0, x: .7, y: .5, size: 1, wide: 0 }, now = null, p = 0, on = 0, last = 0, time = 0, ex = 0, ey = 0, beat = 99, mx = 0, my = 0, clear = true, fine = 1, slow = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   addEventListener('pointermove', e => { mx = e.clientX / innerWidth * 2 - 1; my = 1 - e.clientY / innerHeight * 2; }, { passive: true });
   function frame(ms) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000); if (dt < .015) return; const took = ms - last; last = ms; if (!still) time += dt;
+    requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000); if (dt < .015) return; const took = ms - last; last = ms; if (!still) time += dt; beat += dt;
     if (!clear && took < 400) { slow = slow * .95 + took * .05; if (slow > 34 && fine > .5) { fine = Math.max(.5, fine * .8); slow = 16; } } // a slow computer gets fewer pixels, not fewer frames
     if (!now || (now.mode != want.mode && on < .02)) { now = { ...want }; p = want.p; } else if (now.mode == want.mode) now = { ...want };
     const goal = now.mode == want.mode ? want.on : 0, A = plate(now.a), B = now.b ? plate(now.b) : A, ready = A.ready && B.ready;
@@ -74,9 +83,9 @@ function Engrave(canvas, plates) {
     if (on < .004 || !ready) { if (!clear) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); clear = true; } return; } clear = false;
     const d = Math.min(devicePixelRatio || 1, 1.5) * fine, w = Math.round(canvas.clientWidth * d), h = Math.round(canvas.clientHeight * d); if (canvas.width != w || canvas.height != h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, A.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, B.tex);
-    gl.uniform2f(U.res, w, h); gl.uniform2f(U.at, now.x, 1 - now.y); gl.uniform2f(U.eye, still ? 0 : ex, still ? 0 : ey); gl.uniform1f(U.t, time); gl.uniform1f(U.p, p); gl.uniform1f(U.on, on); gl.uniform1f(U.px, d); gl.uniform1f(U.asA, A.as); gl.uniform1f(U.asB, B.as); gl.uniform1f(U.size, now.size); gl.uniform1f(U.wide, now.wide); gl.uniform1i(U.mode, now.mode);
+    gl.uniform2f(U.res, w, h); gl.uniform2f(U.at, now.x, 1 - now.y); gl.uniform2f(U.eye, still ? 0 : ex, still ? 0 : ey); gl.uniform1f(U.t, time); gl.uniform1f(U.p, p); gl.uniform1f(U.on, on); gl.uniform1f(U.px, d); gl.uniform1f(U.asA, A.as); gl.uniform1f(U.asB, B.as); gl.uniform1f(U.size, now.size); gl.uniform1f(U.wide, now.wide); gl.uniform1f(U.beat, Math.min(beat, 99)); gl.uniform1i(U.mode, now.mode);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   requestAnimationFrame(frame);
-  return { go(o) { want = { wide: 0, ...o }; }, load(names) { names.forEach(plate); } };
+  return { beat() { if (!still) beat = 0; }, go(o) { want = { wide: 0, ...o }; }, load(names) { names.forEach(plate); } };
 }

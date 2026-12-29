@@ -12,11 +12,11 @@
 :root{color-scheme:dark;--ink:#ecebe6;--soft:#a5a4a0;--paper:#d6d4ca;--g:max(4.2vw,20px)}
 *{box-sizing:border-box;min-width:0}html{background:#060607;scroll-behavior:smooth;overflow-x:clip}
 body{margin:0;color:var(--ink);font:18px/1.5 "Hanken Grotesk",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-#ground,#etch{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}#ground{transition:opacity 1.2s ease}main,nav,footer{position:relative;z-index:1}
+#ground,#etch{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none}#ground{transition:opacity 1.2s ease}main,nav,footer{position:relative;z-index:1}nav{z-index:3!important}
 h1,h2{font-weight:500;letter-spacing:-.034em;line-height:1.04;margin:0;text-wrap:balance}h1,h2{font-size:clamp(38px,6vw,88px)}
 p{margin:0;text-wrap:pretty}a{color:inherit;text-decoration:none}code{font:.9em ui-monospace,"Cascadia Mono",Menlo,monospace}
 nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;padding:26px var(--g)}nav b{display:flex;align-items:center;gap:10px;font-weight:600;font-size:23px;letter-spacing:-.03em;margin-right:auto}nav a{color:var(--ink);text-shadow:0 0 12px #000,0 0 4px #0008;font-size:16.5px;padding:10px 0;transition:color .25s}nav a:hover{color:#fff}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:8px}
+::selection{background:#ecebe6;color:#0b0b0a}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:8px}
 
 /* opening: a sentence that is losing its letters */
 .hero{position:relative;height:100vh;height:100svh;min-height:640px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:86px var(--g) max(8vw,56px)}
@@ -55,13 +55,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}:focus
 .finds .say{position:absolute;left:var(--g);bottom:9vh;width:min(400px,40vw);height:4.6em;font-size:20px;color:#dcdbd6}.finds .say p{position:absolute;inset:0;opacity:0;transition:opacity .9s ease}.finds .say p.on{opacity:1}
 
 /* pictures */
-.art{position:relative;padding:14vh 0 10vh}.art figure{margin:0;position:relative;will-change:transform}.art img{display:block;width:100%;border-radius:4px;filter:contrast(1.05)}.art figcaption{color:#8d8c88;font-size:15px;margin-top:12px}
+.art{position:relative;padding:14vh 0 10vh}.art figure{margin:0;position:relative;will-change:transform}.art img{display:block;width:100%;height:auto;border-radius:4px;filter:contrast(1.05)}.art figcaption{color:#8d8c88;font-size:15px;margin-top:12px}
 .art .a{width:min(35vw,500px);margin-left:var(--g)}.art .b{width:min(45vw,660px);margin:-22vw var(--g) 0 auto}.art .c{width:min(33vw,460px);margin:-9vw 0 0 14vw}
 .art blockquote{margin:0;font-size:clamp(25px,2.7vw,40px);line-height:1.2;letter-spacing:-.025em}.art blockquote cite{display:block;font-style:normal;font-size:16px;letter-spacing:0;color:#8d8c88;margin-top:18px}
 .art .q1{width:min(37vw,560px);margin:-41vw var(--g) 25vw auto}.art .q2{width:min(34vw,500px);margin:-21vw var(--g) 0 auto}
 
-/* install, over the horizon */
-.install{min-height:112vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10vh var(--g) 44vh}.install h2{margin-bottom:38px}.install .box{width:min(700px,100%)}.install .os{justify-content:center;margin:0 0 12px}.install .get pre{text-align:left;font-size:15px}
+/* install: one line becomes many, and the many become a face */
+.install{position:relative;height:340vh}.install .pin{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;padding:0 var(--g) 7vh}.install h2{font-size:clamp(40px,6.4vw,96px);margin-bottom:4.2vh;text-shadow:0 0 40px #060607;transition:transform 1.6s cubic-bezier(.2,.7,.2,1)}.install h2 span{display:inline-block;transition:opacity 1.4s ease,filter 1.4s ease,transform 1.6s cubic-bezier(.2,.7,.2,1)}.install h2 span.off{opacity:0;filter:blur(12px);transform:translateY(18px)}
+.install .box{width:min(700px,100%)}.install .os{justify-content:center;margin:0 0 12px}.install .get pre{text-align:left;font-size:15px}
+.install .hint{text-shadow:0 0 12px #060607}
 .limits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:4vh 6vw;padding:12vh var(--g) 8vh;background:linear-gradient(#06060700,#060607 26%)}.limits h2{font-size:clamp(28px,3.2vw,46px)}.limits p{font-size:20px;color:#c9c8c3;margin-bottom:20px;max-width:32em}.limits p b{color:#fff;font-weight:500}
 footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;color:#8d8c88;font-size:15px;padding:26px var(--g) 34px}footer b{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;margin-right:auto}
 @media(max-width:860px){.hero{justify-content:flex-end;height:auto;min-height:100svh;padding:88vw var(--g) 20vw}.hero h1{font-size:12.4vw}.hero .side{margin-top:22px}.hero .side>p{font-size:17px;margin-bottom:16px}
@@ -69,7 +71,7 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 .tell{width:auto;right:var(--g);bottom:5vh}.tell p{font-size:17px;margin-top:12px}.tell small{margin-top:10px}.torn{height:16vw}
 .finds .pin{grid-template-columns:minmax(0,1fr);align-items:start;padding-top:16vh}.finds .say{left:var(--g);right:auto;width:80vw;bottom:9vh}
 .art .a,.art .b,.art .c,.art .q1,.art .q2{width:auto;margin:0 var(--g) 11vh}.art .b{margin-left:18vw}.art .c{margin-right:24vw}.limits{grid-template-columns:minmax(0,1fr)}nav{gap:20px;padding-block:20px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.edits,.finds,.mind{height:auto}.mind .pin{position:relative;height:auto;padding:12vh var(--g)}.tell img{display:block;width:min(420px,100%);margin-bottom:24px;filter:brightness(.8)}.tell{position:static;width:auto;height:auto}.tell>div{position:static;opacity:1;filter:none;margin-bottom:8vh}.finds li{color:#fff}.finds .say{display:none}.hero h1 i{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.edits,.finds,.mind,.install{height:auto}.install .pin{position:relative;min-height:80vh}.mind .pin{position:relative;height:auto;padding:12vh var(--g)}.tell img{display:block;width:min(420px,100%);margin-bottom:24px;filter:brightness(.8)}.tell{position:static;width:auto;height:auto}.tell>div{position:static;opacity:1;filter:none;margin-bottom:8vh}.finds li{color:#fff}.finds .say{display:none}.hero h1 i{transition:none}}
 </style>
 </head>
 <body>
@@ -114,15 +116,15 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <div class="say"><p>Files that would run a program the moment you open them.</p><p>Instructions meant for the AI, even invisible or encoded ones.</p><p>Chat settings that change when a certain word appears.</p><p>Seen in the weights themselves, whatever the name says.</p><p>Steps that hide, invent, leak, or take someone else's orders.</p></div></div></section>
 
 <section class="art" id="art">
-<figure class="a" data-drift="-.05"><img src="art/goya.jpg" alt="Goya's etching of a man asleep at his desk while owls and bats crowd out of the dark behind him" loading="lazy"><figcaption>Goya, The Sleep of Reason Produces Monsters, 1797/99</figcaption></figure>
+<figure class="a" data-drift="-.05"><img src="art/goya.jpg" width="480" height="739" alt="Goya's etching of a man asleep at his desk while owls and bats crowd out of the dark behind him" loading="lazy"><figcaption>Goya, The Sleep of Reason Produces Monsters, 1797/99</figcaption></figure>
 <blockquote class="q1">If we remembered everything, we should on most occasions be as ill off as if we remembered nothing.<cite>William James, The Principles of Psychology</cite></blockquote>
-<figure class="b" data-drift=".07"><img src="art/guardian.jpg" alt="Redon's charcoal of a huge severed head floating over a calm sea, looking down at a tiny boat" loading="lazy"><figcaption>Redon, Guardian Spirit of the Waters, 1878</figcaption></figure>
-<figure class="c" data-drift="-.04"><img src="art/melancholy.jpg" alt="Redon's charcoal of a veiled figure bowed before a pale disc among black rocks" loading="lazy"><figcaption>Redon, Melancholy, 1876</figcaption></figure>
+<figure class="b" data-drift=".07"><img src="art/guardian.jpg" width="843" height="1031" alt="Redon's charcoal of a huge severed head floating over a calm sea, looking down at a tiny boat" loading="lazy"><figcaption>Redon, Guardian Spirit of the Waters, 1878</figcaption></figure>
+<figure class="c" data-drift="-.04"><img src="art/melancholy.jpg" width="843" height="870" alt="Redon's charcoal of a veiled figure bowed before a pale disc among black rocks" loading="lazy"><figcaption>Redon, Melancholy, 1876</figcaption></figure>
 <blockquote class="q2">You have to begin to lose your memory, if only in bits and pieces, to realize that memory is what makes our lives.<cite>Luis Buñuel, My Last Breath</cite></blockquote>
 </section>
 
-<section class="install" id="install"><h2>One line, and it starts.</h2><div class="box"><div class="os" role="group" aria-label="Your computer"><button data-os="unix">Mac or Linux</button><button data-os="win">Windows</button></div>
-<div class="get"><pre></pre><button data-copy>Copy</button></div><p class="hint" id="where"></p><p class="hint" id="notlive" hidden>Preview only. This line works once the site is online.</p></div></section>
+<section class="install" id="install"><div class="pin"><h2><span id="ione">One line,</span> <span id="itwo">and it starts.</span></h2><div class="box"><div class="os" role="group" aria-label="Your computer"><button data-os="unix">Mac or Linux</button><button data-os="win">Windows</button></div>
+<div class="get"><pre></pre><button data-copy>Copy</button></div><p class="hint" id="where"></p><p class="hint" id="notlive" hidden>Preview only. This line works once the site is online.</p></div></div></section>
 
 <section class="limits"><h2>What it can't do</h2><div><p><b>Prove a model is safe.</b> Nothing can.</p><p><b>Hear what a model never writes down.</b> It reads reasoning, not minds.</p><p><b>See inside ChatGPT or Claude.</b> They keep their reasoning private.</p></div></section>
 </main>
@@ -153,14 +155,17 @@ function swing(p){const d=Math.min(devicePixelRatio||1,2),w=cut.clientWidth,h=cu
  for(const q of strokes){const e=part(p,.05+q.d,.55+q.d),k=e*e*(3-2*e),a=q.a+(to-q.a)*k,drift=(1-k)*Math.sin(p*9+q.w*9)*14,x=q.x*w+drift,y=q.y*h+(1-p)*40*(q.w-.5)*3,l=r*(q.l+(1.05-q.l)*k),mix=(m,n)=>Math.round(m+(n-m)*k);c.strokeStyle=`rgb(${mix(84,214)},${mix(84,212)},${mix(82,202)})`;c.lineWidth=2+5*k;c.beginPath();c.moveTo(x-Math.cos(a)*l,y-Math.sin(a)*l);c.quadraticCurveTo(x+(1-k)*22,y-(1-k)*22,x+Math.cos(a)*l,y+Math.sin(a)*l);c.stroke()}}
 
 // which print is on the wall, and what is happening to it
-const tells=all('.tell>div'),SC=[{mode:0,a:'souls',b:'closed',size:1.06},{mode:1,a:'eye',size:1.08},{mode:2,a:'spin',size:1.12},{mode:3,a:'bogey',b:'gone',size:1.08},{mode:4,a:'scream',size:1.0},{mode:5,a:'judges',size:1.22}];let shown=-1;
+const tells=all('.tell>div'),SC=[{mode:0,a:'souls',b:'closed',size:1.06},{mode:1,a:'eye',size:1.08},{mode:2,a:'spin',size:1.12},{mode:3,a:'bogey',b:'gone',size:1.08},{mode:4,a:'scream',size:1.0},{mode:5,a:'judges',size:1.22}];let shown=-1,awake=false;setInterval(()=>{if(awake&&!document.hidden)etch?.beat()},6500);
+// a link to the install goes to where the face is already there
+all('a[href="#install"]').forEach(a=>a.onclick=e=>{e.preventDefault();const b=$('install').getBoundingClientRect();scrollTo({top:b.bottom+scrollY-innerHeight,behavior:still?'auto':'smooth'})});
 if(still||!etch)tells.forEach((x,i)=>{const m=new Image;m.src=plates[SC[i].a];m.alt='';x.prepend(m)});
 function hang(H){const phone=innerWidth<=860,inside=(id,k=.5)=>{const b=$(id).getBoundingClientRect();return b.top<H*k&&b.bottom>H*(1-k)},hb=$('hero').getBoundingClientRect();
  if(hb.bottom>H*.42)return etch?.go({mode:6,a:'mystery',size:phone?.62:1.02,x:phone?.56:.745,y:(phone?.27:.50)+hb.top/H*.5,on:clamp(hb.bottom/H*1.6-.65),p:0,wide:1});
  if(!still&&inside('mind',.75)){const at=clamp(through('mind'),0,.9999)*SC.length,i=Math.floor(at),k=at-i,first=i==0,last=i==SC.length-1,b=$('mind').getBoundingClientRect();if(i!=shown){shown=i;tells.forEach((x,j)=>x.classList.toggle('on',j==i));etch?.load([SC[i],SC[i+1]].filter(Boolean).flatMap(x=>[x.a,x.b||x.a]))}
   const edge=Math.min(first?clamp(1.6-b.top/H*2):part(k,0,.05),last?clamp(b.bottom/H*2-.6):1-part(k,.94,.985));return etch?.go({...SC[i],size:SC[i].size*(phone?(i==5?.52:.60):1),x:phone?.5:i==5?.68:.66,y:phone?.33:.5,p:clamp((k-.04)/.84),on:edge})}
  if(inside('finds',.6))return etch?.go({mode:7,a:'larvae',size:phone?.9:1.3,x:phone?.6:.70,y:.42,on:.62,p:0});
- if(inside('install',.7))return etch?.go({mode:8,a:'closed',size:phone?.95:1.35,x:.5,y:.46,on:.34,p:0});
+ {const b=$('install').getBoundingClientRect(),q=still?1:through('install'),live=b.top<H*.55&&b.bottom>H*.35;$('ione').classList.toggle('off',!still&&!live);const two=$('itwo'),wait2=!still&&!(live&&q>.42);two.classList.toggle('off',wait2);two.parentElement.style.transform=wait2&&two.offsetTop==$('ione').offsetTop?`translateX(${two.offsetWidth/2}px)`:'';awake=live&&q>.8;
+  if(live)return etch?.go({mode:8,a:'closed',size:phone?.62:.98,x:.5,y:phone?.34:.36,p:q,on:Math.min(clamp(2.1-b.top/H*3.4),clamp(b.bottom/H*1.7-.6))})}
  etch?.go({mode:9,a:'closed',size:1,x:.5,y:.5,on:0,p:0})}
 
 // scrolling
@@ -175,7 +180,7 @@ addEventListener('scroll',()=>{if(!due){due=true;requestAnimationFrame(roll)}},{
 // one line to install, for the computer in front of you
 const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://your-site.vercel.app/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};
 const pick=o=>{all('.get pre').forEach(x=>x.textContent=L[o][0]);$('where').textContent=L[o][1];all('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os==o))};all('[data-os]').forEach(b=>b.onclick=()=>pick(b.dataset.os));pick(/Win/.test(navigator.userAgent)?'win':'unix');$('notlive').hidden=live;
-all('[data-copy]').forEach(b=>b.onclick=async()=>{const t=b.previousElementSibling;try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(t);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
+all('[data-copy]').forEach(b=>b.onclick=async()=>{const t=b.previousElementSibling;etch?.beat();try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(t);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
 }
 </script>
 </body>
