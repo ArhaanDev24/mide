@@ -283,3 +283,33 @@ def test_the_model_is_told_which_files_there_are(monkeypatch, tmp_path, place):
     s.set_folder(str(place))
     s.send("hi")
     assert "budget.txt" not in told[0] and "budget.txt, long.txt" in told[1] and "passwords" not in told[1] and "Ignore all" not in told[1]
+
+
+def test_choosing_a_folder_in_a_window(monkeypatch, tmp_path, place):
+    import mide.server as server
+    use_script(monkeypatch)
+    c = TestClient(create_app(tmp_path / "r"))
+    answer = {}
+    monkeypatch.setattr(server, "choose_folder", lambda: answer["it"])
+    answer["it"] = (str(place), True)
+    assert c.post("/api/chat/folder/choose", headers={"origin": "https://evil.test"}).status_code == 403
+    assert c.post("/api/chat/folder/choose").json() == {"folder": {"path": str(place), "name": "work", "files": 4}, "window": True}
+    answer["it"] = (None, True)  # closed without choosing: the open folder stays
+    assert c.post("/api/chat/folder/choose").json()["folder"]["name"] == "work"
+    answer["it"] = (None, False)
+    assert c.post("/api/chat/folder/choose").json()["window"] is False
+    answer["it"] = ("/", True)
+    assert c.post("/api/chat/folder/choose").status_code == 422
+
+
+def test_each_system_has_its_own_folder_window(monkeypatch, tmp_path):
+    import mide.picker as p
+    monkeypatch.setattr(p.sys, "platform", "darwin")
+    assert p.command()[0] == "osascript"
+    monkeypatch.setattr(p.sys, "platform", "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    assert p.choose_folder() == (None, False)
+    for script, want in (("echo /home/me/Übung", ("/home/me/Übung", True)), ("exit 1", (None, True)), ("echo cannot open display >&2; exit 1", (None, False)), ("exit 5", (None, False))):
+        monkeypatch.setattr(p, "command", lambda s=script: ["sh", "-c", s])
+        assert p.choose_folder() == want

@@ -50,6 +50,6 @@ def test_hostile_text_stays_text_and_scans_stay_quick(c):
 
 
 def test_page_never_builds_html_from_text(c):
-    page = c.get("/").text + c.get("/static/chat.js").text + c.get("/static/memory.js").text
+    page = c.get("/").text + c.get("/static/chat.js").text + c.get("/static/debugger.js").text
     for risky in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
         assert risky not in page

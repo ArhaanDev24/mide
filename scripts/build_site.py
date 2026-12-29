@@ -19,6 +19,8 @@ shutil.copytree(root / "site", out)
 for p in (root / "src/mide/web/static").iterdir():
     if p.suffix in (".png", ".woff2"):
         shutil.copy(p, out / "static")
+    elif p.name == "pattern.js":  # shared with the app
+        shutil.copy(p, out)
 for name in ("install.sh", "install.ps1"):
     f = out / name
     f.write_text(f.read_text().replace("@VERSION@", version))

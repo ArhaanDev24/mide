@@ -223,6 +223,7 @@ class ChatSession:
     def reset(self) -> None:
         self.history, self.untrusted, self.turn, self.sources = [], "", 0, []
         self.turns, self.at, self.closed = [], -1, set()
+        self.quarantine = set()  # a new chat starts clean. The same trick is caught again
 
     # -- settings --------------------------------------------------------------------------------
     def set_critics(self, panel: str) -> None:

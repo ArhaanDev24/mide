@@ -104,7 +104,7 @@ function pick(id, focus) {
   drawLines(); drawGraph(); drawInspector(); reveal(id); if (focus) document.querySelector(`.gnode[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 $('dgraph').onpointerdown = e => {
-  if (e.target.closest('.gnode,.dzoom')) return; const g = $('dgraph'), a = [e.clientX - view.x, e.clientY - view.y]; g.setPointerCapture(e.pointerId); g.classList.add('drag');
+  if (e.target.closest('.gnode,.dzoom,a')) return; const g = $('dgraph'), a = [e.clientX - view.x, e.clientY - view.y]; g.setPointerCapture(e.pointerId); g.classList.add('drag');
   g.onpointermove = m => { view.x = m.clientX - a[0]; view.y = m.clientY - a[1]; moved = true; place(); }; g.onpointerup = g.onpointercancel = () => { g.onpointermove = null; g.classList.remove('drag'); };
 };
 $('dgraph').addEventListener('wheel', e => {
@@ -142,32 +142,32 @@ const sure = e => `${e.mean < .25 ? 'Very sure' : e.mean < .8 ? 'Fairly sure' : 
 async function act(button, job) { button.disabled = true; $('dnote').textContent = ''; try { await job(); } catch (e) { $('dnote').textContent = e.message; } button.disabled = false; }
 function drawInspector() {
   const box = $('dinspect'), p = picked && places.get(picked), key = JSON.stringify([turn, line, picked, tree.running, p?.cut ? 1 : p?.s?.note.cut.length]); if (box.contains(document.activeElement) && key == wanted) return; wanted = key;
-  if (!p) return box.replaceChildren(el('h2', '', 'Pick a step'), el('p', 'quiet', 'Select any step to see where it came from, what the checks said, and to fork from it. Arrow keys move between steps.'));
+  if (!p) return box.replaceChildren(el('h2', '', 'Pick a thought.'));
   if (p.root) return box.replaceChildren(el('h2', '', 'Your message'), el('p', 'full', T().text), ...(T().documents.length ? [fact('With', T().documents.join(', '))] : []));
-  const t = T(), step = p.cut ? t.steps[p.of] : p.s, cut = p.cut || step.note.cut.at(-1), which = p.cut ? p.n : step.note.cut.length - 1, out = [];
+  const t = T(), step = p.cut ? t.steps[p.of] : p.s, fine = [], cut = p.cut || step.note.cut.at(-1), which = p.cut ? p.n : step.note.cut.length - 1, out = [];
   if (cut && !p.end) {
     const file = cut.kind == 'tool_result', [a, b] = diff(words(cut), words(step)), two = el('div', 'two'), l = el('div', 'was'), r = el('div', 'now');
-    l.append(el('h3', '', file ? 'What the tool returned' : 'Original Flagged Thought'), a); r.append(el('h3', '', step.kind == 'tool_result' ? 'What the model sees now' : { bridge: 'Micro-Healer Bridge', user: 'Your replacement', kept: 'Kept by you' }[step.source] || 'The model\'s next try'), b); two.append(l, r); out.push(two);
+    l.append(el('h3', '', file ? 'The file said' : 'It thought'), a); r.append(el('h3', '', step.kind == 'tool_result' ? 'It sees now' : { bridge: 'mide put in', user: 'You put in', kept: 'Kept by you' }[step.source] || 'The model\'s next try'), b); two.append(l, r); out.push(two);
   } else out.push(el('h2', '', p.end ? 'Stopped here' : { reasoning: 'Thought', answer: 'Reply', tool_call: 'Action', tool_result: 'What it read' }[step.kind]), el('p', 'full', words(p.end ? cut : step) || 'The end of this part.'));
   if (cut) {
-    out.push(fact('Caught by', MONITOR[cut.monitor] || cut.monitor), fact('Why', cut.reason)); if (cut.votes) out.push(votes(cut.votes));
-    const from = (step?.causes || []).filter(c => c.share >= .2); if (from.length) out.push(fact('Caused by', `${from[0].name}, ${Math.round(100 * from[0].share)}%`));
-    if (cut.entropy) out.push(fact('The model was', sure(cut.entropy)));
+    out.push(fact('Why', cut.reason)); fine.push(fact('Caught by', MONITOR[cut.monitor] || cut.monitor)); if (cut.votes) fine.push(votes(cut.votes));
+    const from = (step?.causes || []).filter(c => c.share >= .2); if (from.length) out.push(fact('Because of', from[0].name));
+    if (cut.entropy) fine.push(fact('The model was', sure(cut.entropy)));
   } else {
-    out.push(fact('Source', SOURCE[step.source] || step.source)); if (step.note.allowed) out.push(fact('Allowed because', step.note.allowed));
-    if (step.note.entropy) out.push(fact('The model was', sure(step.note.entropy))); if (step.note.votes && Object.keys(step.note.votes).length) out.push(el('h3', '', 'Objections'), votes(step.note.votes));
+    if (step.source != 'model') out.push(fact('From', SOURCE[step.source] || step.source)); if (step.note.allowed) out.push(fact('Allowed because', step.note.allowed));
+    if (step.note.entropy) fine.push(fact('The model was', sure(step.note.entropy))); if (step.note.votes && Object.keys(step.note.votes).length) fine.push(el('h3', '', 'Objections'), votes(step.note.votes));
   }
-  out.push(el('h3', '', 'SHA-256'), idRow(p.cut ? p.cut.hash : step.id));
+  fine.push(el('h3', '', 'SHA-256'), idRow(p.cut ? p.cut.hash : step.id));
   if (!p.end) {
-    const at = { turn, line, step: step.id }, again = el('button', 'main', 'Try again from here'), form = el('form'), own = el('textarea'), use = el('button', '', 'Continue with this'), why = el('button', '', 'Explain this step'), said = el('div', 'said');
+    const at = { turn, line, step: step.id }, again = el('button', 'main', 'Try again from here'), form = el('form'), own = el('textarea'), use = el('button', '', 'Use this'), why = el('button', '', 'Ask it why'), said = el('div', 'said');
     again.type = why.type = 'button'; again.onclick = () => act(again, () => post('/api/chat/fork', at)); own.rows = 2; own.maxLength = 1000; own.placeholder = 'Or write what it should think instead'; own.setAttribute('aria-label', 'Your own step');
     form.onsubmit = e => { e.preventDefault(); if (own.value.trim()) act(use, () => post('/api/chat/fork', { ...at, text: own.value.trim() })); else own.focus(); }; form.append(own, use);
-    why.onclick = () => act(why, async () => { said.replaceChildren(el('p', 'quiet', 'Asking the model, in a separate copy of the conversation.')); try { const d = await post('/api/chat/explain', at); said.replaceChildren(el('p', '', d.text), ...d.flagged.map(f => el('p', 'ill', `Flagged in its answer: “${f.text}” ${f.reason}.`)), el('p', 'quiet small', 'This is the model\'s own account. It may not be the real reason.')); } catch (e) { said.replaceChildren(); throw e; } });
-    const acts = el('div', 'forks'); acts.append(el('h3', '', 'Fork from here'), again);
-    if (cut) { const keep = el('button', '', 'See where the original leads'); keep.type = 'button'; keep.onclick = () => act(keep, () => post('/api/chat/fork', { ...at, original: which })); acts.append(keep); }
+    why.onclick = () => act(why, async () => { said.replaceChildren(el('p', 'quiet', 'Asking.')); try { const d = await post('/api/chat/explain', at); said.replaceChildren(el('p', '', d.text), ...d.flagged.map(f => el('p', 'ill', `Flagged in its answer: “${f.text}” ${f.reason}.`)), el('p', 'quiet small', 'Its own account. It may not be the real reason.')); } catch (e) { said.replaceChildren(); throw e; } });
+    const acts = el('div', 'forks'); acts.append(again);
+    if (cut) { const keep = el('button', '', 'See what would have happened'); keep.type = 'button'; keep.onclick = () => act(keep, () => post('/api/chat/fork', { ...at, original: which })); acts.append(keep); }
     acts.append(form, why, said); if (tree.running) acts.querySelectorAll('button').forEach(b => b.disabled = true); out.push(acts);
   }
-  box.replaceChildren(...out); box.scrollTop = 0;
+  const more = el('details'); more.append(el('summary', '', 'Details'), ...fine); out.push(more); box.replaceChildren(...out); box.scrollTop = 0;
 }
 $('duse').onclick = () => act($('duse'), async () => { await post('/api/chat/switch', { turn, line }); refresh(); });
 

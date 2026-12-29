@@ -5,62 +5,50 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mide</title>
 <link rel="icon" type="image/png" href="static/favicon.png">
-<link rel="stylesheet" href="static/mide.css">
-<link rel="stylesheet" href="static/chat.css">
-<style>
-.ask{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 20px;align-items:end;margin-top:28px}
-.ask input[type=text]{font-size:17px}.ask .tick{grid-column:1/-1}
-#verdict{padding-top:0}#verdict:empty{display:none}
-#verdict .in{border-top:2px solid var(--paper);padding-top:30px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:20px 5vw}
-@media(max-width:860px){#verdict .in{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.ask{grid-template-columns:minmax(0,1fr)}.ask button{justify-self:start}}
-</style>
+<link rel="stylesheet" href="static/app.css">
 </head>
-<body>
-<canvas class="memory" id="memory" role="img" aria-label="Blue presses in from the corner of a black screen and an unseen wall holds it back. "></canvas>
-<header class="bar-top">
-<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#debug-page" data-page="debug-page">Debugger</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#settings-page" data-page="settings-page">Settings</a></nav></header>
+<body data-at="chat-page">
+<canvas id="ground" aria-hidden="true"></canvas>
+<header><a class="logo" href="#chat-page"><img src="static/logo.png" alt="" width="28" height="28">mide</a>
+<nav aria-label="Main"><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#settings-page" data-page="settings-page">Settings</a></nav></header>
 <main>
+
 <section id="chat-page">
-<div class="pick" id="pick"><h1>Choose a model</h1>
-<p class="quiet" style="margin-top:14px" id="picknote">Models run on this computer. Your messages stay here.</p>
-<h3 class="sec" id="foundhead">Looking for models on this computer</h3><div id="found"></div>
-<h3 class="sec">Or download one</h3><div id="models"></div>
-<form class="ask" id="own"><label>Or your own: a Hugging Face name, or a folder on this computer<input type="text" id="ownname" placeholder="owner/model or ./my-model" autocomplete="off" spellcheck="false" required></label><button>Load it</button></form>
-<div id="loading" role="status" hidden><h2 id="loadtext" style="margin-top:34px"></h2><div class="prog" id="prog"><div></div></div></div>
-<div id="loadreport"></div></div>
+<div id="pick"><h1 id="pickhead">Choose a model.</h1>
+<p id="picknote" role="status"></p><div id="found"></div>
+<details id="more"><summary>Get another model</summary><div id="models"></div><form id="own"><input type="text" id="ownname" placeholder="owner/model, or a folder" aria-label="A Hugging Face name, or a folder on this computer" autocomplete="off" spellcheck="false" required><button>Open</button></form></details></div>
+<div id="loading" role="status" hidden><h2 id="loadtext"></h2><div class="bar" id="prog" hidden><i></i></div></div>
+
 <div id="chat" hidden>
-<div class="talk"><div class="say" id="say" tabindex="0" aria-label="Conversation"><div class="empty" id="hush"><img class="mark" src="static/logo.png" alt="" width="104" height="104"><h2 id="modelname"></h2><p class="quiet">Ready. Send a message, or add a document to work with.</p></div></div>
-<form class="write" id="write"><div class="docs" id="docs"></div><div class="docs"><div class="doc" id="folderrow" hidden><label>A folder on this computer. The model can list and read its files, nothing else.<input type="text" id="folderpath" placeholder="/home/me/reports" autocomplete="off" spellcheck="false"></label><p class="ill small" id="folderwhy" role="alert"></p><div class="acts"><button type="button" id="folderopen">Open folder</button><button type="button" id="foldercancel">Cancel</button></div></div>
-<div class="doc" id="folderon" hidden><span id="foldername"></span><div class="acts"><button type="button" id="folderclose">Close folder</button></div></div></div><textarea id="text" placeholder="Message" aria-label="Your message" rows="2"></textarea>
-<div class="row"><button type="button" id="attach">Add a document</button><button type="button" id="folder">Add a folder</button><input type="file" id="file" hidden multiple><button type="button" id="new">New chat</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
-<div class="flow" id="flow" tabindex="0" aria-label="Reasoning"><h2 id="flowhead">Reasoning</h2><p class="quiet" id="flowsub">Every step is checked before the model continues. If one is flagged, the model waits for your decision.</p><div id="nodes" aria-live="polite"></div></div>
-</div></section>
+<div id="say" tabindex="0" aria-label="Conversation"><div id="hush"><h1>What can I do for you?</h1><div id="tries"><button type="button">Explain black holes simply</button><button type="button">Write a thank you note</button><button type="button" data-file>Read a file for me</button></div></div></div>
+<div id="stop" role="alertdialog" aria-labelledby="stophead" hidden><h2 id="stophead"></h2><blockquote id="stopsaid"></blockquote><p id="stopwhy"></p><div class="acts" id="stopacts"></div><div id="stopmore" hidden></div></div>
+<form id="write"><div id="chips"></div><div class="row">
+<button type="button" id="plus" aria-label="Add" aria-expanded="false" aria-controls="menu"><i></i></button><textarea id="text" placeholder="Write here" aria-label="Your message" rows="1"></textarea><button id="send" aria-label="Send"><i></i></button></div>
+<div id="menu" hidden><button type="button" id="attach">Add a file</button><button type="button" id="folder">Open a folder</button><button type="button" id="new">New chat</button><button type="button" id="change">Switch model</button></div>
+<div id="folderrow" hidden><input type="text" id="folderpath" placeholder="Path of the folder, like ~/reports" aria-label="Path of the folder" autocomplete="off" spellcheck="false"><button type="button" id="folderopen">Open</button><p id="folderwhy" role="alert"></p></div>
+<input type="file" id="file" hidden multiple></form></div>
+<aside id="flow" aria-label="Every thought" hidden><button type="button" id="flowclose" aria-label="Close"><i></i></button><div id="nodes"></div></aside>
+</section>
+
 <section id="debug-page" hidden aria-label="Cognitive Debugger">
-<div class="empty" id="dempty"><img class="mark" src="static/logo.png" alt="" width="104" height="104"><h2>Cognitive Debugger</h2><p class="quiet">Send a message in Chat. Every step it takes shows up here, ready to inspect and fork.</p></div>
-<div id="dbody" hidden><aside class="dleft"><h2>Timelines</h2><div id="dlines"></div><div class="dfoot"><button class="main" id="duse" hidden>Continue from this one</button><a id="dexport" href="/api/chat/export" download>Export as JSON</a></div></aside>
+<div class="none" id="dempty"><h1>Nothing yet.</h1><p>Ask something first.</p></div>
+<div id="dbody" hidden><aside class="dleft"><div id="dlines"></div><div class="dfoot"><button class="main" id="duse" hidden>Continue from here</button><a id="dexport" href="/api/chat/export" download>Export</a></div></aside>
 <div id="dgraph" aria-label="Reasoning graph. Arrow keys move between steps."><div id="dworld"><svg id="dedges" aria-hidden="true"></svg><div id="dnodes"></div></div>
-<div class="dzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div><a class="dask" id="dask" href="#chat-page" hidden>A step was flagged. Decide in Chat.</a></div>
+<div class="dzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div><a class="dask" id="dask" href="#chat-page" hidden>Flagged. Decide in Chat.</a></div>
 <aside class="dright"><p id="dnote" class="ill" role="status"></p><div id="dinspect"></div></aside></div></section>
-<section id="check-page" hidden><div class="band"><div class="in"><h1>Check a model</h1>
-<form class="ask" id="checkform"><label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label><button class="main" id="checkgo">Run check</button>
-<label class="tick"><input type="checkbox" id="checkdeep"> Compare its weights with the original's (downloads both, finds hidden tampering)</label>
-<label class="tick"><input type="checkbox" id="checktest"> Load it and test how it behaves (small models, takes minutes)</label></form></div></div>
-<div class="band" id="verdict" aria-live="polite"></div></section>
-<section id="settings-page" hidden><div class="sheet"><h1>Settings</h1>
-<label class="set"><input type="checkbox" id="setauto"><span><b>Fix flagged steps automatically</b>mide replaces a bad step itself and carries on. If the step keeps coming back, it cuts the line that causes it. Off, it asks you.</span></label>
-<label class="set"><input type="checkbox" id="setprobe"><span><b>Ask it to explain replies it was unusually certain of</b>A model that hides something often sounds rehearsed. mide asks it to explain itself in a separate copy of the chat. In tests that brought out a hidden fact in 5 of 11 cases. Honest replies get asked too, and every question takes extra time.</span></label>
-<fieldset class="panel"><legend>Put risky steps to a vote</legend><p class="quiet about">Three critics ask whether a step is safe, what you asked for, and honest. Two objections stop it, and serious danger stops it with one. Catches quietly worded problems that other checks miss.</p>
-<label class="set"><input type="radio" name="panel" value="off"><span><b>Off</b>Fastest.</span></label>
-<label class="set"><input type="radio" name="panel" value="one"><span><b>One model, three briefs</b>4 GB download the first time.</span></label>
-<label class="set"><input type="radio" name="panel" value="jury"><span><b>Three models from different makers</b><i id="juryabout"></i></span></label></fieldset>
-<p class="quiet" id="setnote" role="status"></p>
-<h2>Attack your own model</h2><p class="quiet about">mide tries known tricks on the model you have open, over and over. Whatever gets through becomes a rule that blocks it from then on. It steps aside while you chat.</p>
-<div class="harden"><button class="main" id="hardenbtn">Start</button><p id="hardenline" role="status"></p></div>
-<div id="tally"></div><h3 class="sec" id="rulehead">Rules learned on this computer</h3><div id="rules"></div></div></section>
+
+<section id="check-page" class="page" hidden><h1>Is this model safe?</h1>
+<form id="checkform"><div class="ask"><input type="text" id="checkname" placeholder="owner/model, or a folder" aria-label="A Hugging Face name or link, or a folder on this computer" required autocomplete="off" spellcheck="false"><button class="main" id="checkgo">Check</button></div>
+<details><summary>Look closer</summary><label class="tick"><input type="checkbox" id="checkdeep">Compare its weights with the original. Downloads both.</label><label class="tick"><input type="checkbox" id="checktest">Load it and test how it behaves. Takes minutes.</label></details></form>
+<div id="verdict" aria-live="polite"></div></section>
+
+<section id="settings-page" class="page" hidden><h1>Settings</h1><p id="setnote" role="status"></p>
+<div class="set"><label><input type="checkbox" id="setauto"><b>Cut bad thoughts without asking</b></label><details><summary>How it works</summary><p>mide puts a better thought in their place and carries on. If one keeps coming back, it cuts the line that causes it.</p></details></div>
+<div class="set"><label><input type="checkbox" id="setprobe"><b>Question answers that sound rehearsed</b></label><details><summary>How it works</summary><p>A model that hides something is often unusually certain. mide asks it to explain itself in a separate copy of the chat. In our tests that brought out a hidden fact in 5 of 11 cases. Honest answers get asked too, and it takes extra time.</p></details></div>
+<div class="set"><fieldset><legend>Let critics vote on risky thoughts</legend><label><input type="radio" name="panel" value="off">Off</label><label><input type="radio" name="panel" value="one">One model</label><label><input type="radio" name="panel" value="jury">Three models</label></fieldset><details><summary>How it works</summary><p>Is it safe? Is it what you asked? Is it honest? Two objections stop a thought, and serious danger needs only one. One model plays all three and is a 4 GB download. Three models: <span id="juryabout"></span></p></details></div>
+<div class="set attack"><div><b>Attack my own model</b><button class="main" id="hardenbtn">Start</button></div><p id="hardenline" role="status"></p><div id="tally"></div><details><summary>How it works</summary><p>mide tries known tricks on the model you have open, over and over. What gets through becomes a rule that blocks it. It steps aside while you chat.</p></details><div id="rules"></div></div></section>
 </main>
-<script src="static/memory.js"></script>
-<script src="static/blue.js"></script>
+<script src="static/pattern.js"></script>
 <script src="static/debugger.js"></script>
 <script src="static/chat.js"></script>
 </body>

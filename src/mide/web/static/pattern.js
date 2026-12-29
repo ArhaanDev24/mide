@@ -1,6 +1,6 @@
 // The mide pattern: overlapping shapes filled with fine contour lines, drifting slowly in the dark.
-function Pattern(canvas) {
-  try { return PatternGL(canvas); } catch (e) { console.warn(e); const c = canvas.cloneNode(); canvas.replaceWith(c); return PatternFlat(c); }
+function Pattern(canvas, { fps = 33, careful = false } = {}) {  // careful: never draw on the processor, which a model may need
+  try { return PatternGL(canvas, fps, careful); } catch (e) { console.warn(e); const c = canvas.cloneNode(); canvas.replaceWith(c); return PatternFlat(c); }
 }
 // x, y, radius (shares of the screen), grey, line spacing, line angle, seed, depth, opacity
 const SHAPES = {
@@ -10,8 +10,9 @@ const SHAPES = {
 };
 
 // Drawn by the graphics chip, so it costs the page nothing while someone scrolls.
-function PatternGL(canvas) {
+function PatternGL(canvas, fps, careful) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' }); if (!gl) throw Error('no webgl2');
+  if (careful) { const i = gl.getExtension('WEBGL_debug_renderer_info'); if (/swiftshader|llvmpipe|software|basic render/i.test(i ? gl.getParameter(i.UNMASKED_RENDERER_WEBGL) : '')) throw Error('no graphics chip'); }
   const fs = `#version 300 es
   precision highp float;out vec4 o;uniform vec2 res,eye;uniform float t,dark,px;uniform int count;uniform vec4 A[9],B[9];
   float h(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
@@ -34,7 +35,7 @@ function PatternGL(canvas) {
   function draw() { gl.uniform2f(u.res, w, h); gl.uniform2f(u.eye, ex, ey); gl.uniform1f(u.t, time); gl.uniform1f(u.dark, dark); gl.uniform1f(u.px, d); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   function size() { d = Math.min(devicePixelRatio || 1, 1.5); const a = Math.round(canvas.clientWidth * d), b = Math.round(canvas.clientHeight * d); if (!a || (a == w && b == h)) return; w = canvas.width = a; h = canvas.height = b; gl.viewport(0, 0, w, h);
     const S = SHAPES[a / d < 860 ? 'tall' : 'wide']; gl.uniform1i(u.count, S.length); gl.uniform4fv(u.A, S.flatMap(s => s.slice(0, 4))); gl.uniform4fv(u.B, S.flatMap(s => s.slice(4, 8))); draw(); }
-  function frame(ms) { requestAnimationFrame(frame); if (!on || ms - last < 30 || canvas.dataset.rest) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; time += dt; dark += (want - dark) * Math.min(1, dt * 1.6); ex += (tx - ex) * dt * 1.6; ey += (ty - ey) * dt * 1.6; draw(); }
+  function frame(ms) { requestAnimationFrame(frame); if (!on || ms - last < 1000 / fps || canvas.dataset.rest) return; const dt = Math.min(.1, (ms - last) / 1000); last = ms; time += dt; dark += (want - dark) * Math.min(1, dt * 1.6); ex += (tx - ex) * dt * 1.6; ey += (ty - ey) * dt * 1.6; draw(); }
   new ResizeObserver(size).observe(canvas); size(); if (!still) requestAnimationFrame(frame);
   return { night(k) { want = k; if (still) { dark = k; draw(); } }, show(k) { on = k; } };
 }

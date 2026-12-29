@@ -18,6 +18,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .chat import JURY_ABOUT, MODELS, ChatSession, Document
 from .check import DANGER, CheckError, check
 from .documents import MAX_PDF, read_pdf
+from .picker import choose_folder
 
 HERE = Path(__file__).parent
 
@@ -108,7 +109,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
         st.chat.append({"event": event, "data": data})
 
     session = ChatSession(note, runs)
-    busy = threading.Lock()
+    busy, choosing = threading.Lock(), threading.Lock()
     finding, comparing = threading.Lock(), threading.Lock()
 
     def background(job) -> None:
@@ -183,6 +184,21 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
             return {"folder": session.set_folder(place.path)}
         except CheckError as e:
             raise HTTPException(422, str(e)) from e
+
+    @app.post("/api/chat/folder/choose")
+    def chat_folder_choose():
+        """Opens the computer's own folder window. `window` is false where there is none, so the page can ask for a path."""
+        if busy.locked():
+            raise HTTPException(409, "Wait for the current reply first.")
+        if not choosing.acquire(blocking=False):
+            raise HTTPException(409, "The folder window is already open.")
+        try:
+            path, window = choose_folder()
+            return {"folder": session.set_folder(path) if path else session.folder_info(), "window": window}
+        except CheckError as e:
+            raise HTTPException(422, str(e)) from e
+        finally:
+            choosing.release()
 
     @app.post("/api/chat/clean")
     def chat_clean(doc: Doc):

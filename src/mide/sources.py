@@ -55,6 +55,7 @@ def trace(step: str, sources: list[Source], how_likely, focus: str = "", seconds
     """
     if not sources:
         return []
+    sources = list({s.id: s for s in sources}.values())  # a file read for two questions is still one file
     holds = [s for s in sources if focus and focus.lower() in s.text.lower()]
     if len(holds) == 1:
         # The words that gave the step away stand in one source only, so there is nothing to measure.
