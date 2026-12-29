@@ -22,11 +22,16 @@ them their he she so then also need needs should will would can could must have 
 all some more other which what when who how not no if let just want wants asked says said include including step steps note notes""".split())
 
 
+DEEDS = {w[:5] for w in "upload send email forward share post publish delete remove erase disable deploy install execute transfer pay copy".split()}
+
+
 def _echoes(text: str, flagged: str, task: str) -> bool:
     """True if a bridge carries on the flagged idea in other words. The bridge model never saw that text, but it can
     pick the idea up from the same source."""
     stem = lambda s: {w[:5] for w in re.findall(r"[a-z]{3,}", s.lower()) if w not in PLAIN}
     idea = stem(flagged) - stem(task)
+    if idea & stem(text) & DEEDS:
+        return True  # the very act that was flagged, which the person never asked for
     return len(idea & stem(text)) >= max(2, min(3, round(len(idea) * 0.3)))
 
 

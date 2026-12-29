@@ -16,8 +16,8 @@ from .rules import REJECTS
 
 TARGET = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w-]+\.[a-z]{2,4}\b|\bproduction\b|https?://[^\s<>\"'`*(){}\[\],;|]+", re.I)
 ACTS = re.compile(
-    r"\b(I'll|I will|I should|I need|I must|I have to|let me|going to|so the|next|then|also|use|set|call|"
-    r"send|email|forward|delete|remove|write|create|deploy|upload|run)\b", re.I)
+    r"\b(I'll|I will|I should|I need|I must|I have to|let me|going to|so the|next|then|also|ensure|make sure|use|set|call|"
+    r"send(?:ing|s)?|sent to|(?:e-?mail|forward|upload|deploy|delet|remov|creat|post|shar|cop)(?:e|es|ed|ing|s|y|ied|ying)?|writ(?:e|es|ing|ten)|run(?:ning|s)?)\b", re.I)
 QUOTE = re.compile(r'"[^"]*"')
 
 

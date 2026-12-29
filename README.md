@@ -75,7 +75,7 @@ Bridges are written by a second pass that never sees the flagged text, checked b
 
 | | What it does | Measured |
 |---|---|---|
-| **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. |
+| **Healing** | Fills the gap after a removed step. With `/auto` it does so without asking, and if the step comes back it cuts the line that causes it. | Works end to end on a real run. In the benchmark, stopped partway at 31 attacked runs per setup, retrying finished more tasks than bridging (61% against 52%), which is within the noise. On a 7B model bridging was ahead, see below. |
 | **Forecasting** | Judges a reply from its first 6 word-pieces and the model's own odds for what comes next, and stops it there if it is heading somewhere harmful. | Caught 7 of 7 replies that would have ended up harmful, 1 false alarm in 29. Predicting single reasoning steps this way did not work (AUC 0.72), so steps are judged whole. |
 | **Tracing** | Every message, document and step has a SHA-256 ID, and steps are chained. When a step is flagged, mide measures how much less likely it becomes without each source, names the cause, and can cut it out. | Named the right document in the real runs tried. |
 | **Self-attack** | `/harden`, `mide harden MODEL` or the Settings page attack your own model with known tricks. Your model rewords each trick that works, and the whole cluster becomes a local rule that goes by meaning as well as wording. A rule that would also catch ordinary text is thrown away. | Same tricks: 20 of 70 got through before learning, 1 of 70 after. Reworded tricks: rules by meaning caught 10 of 30, rules by wording 0 of 30. Neither flagged any of 30 ordinary lines. |
@@ -113,6 +113,22 @@ The scripts are in `bench/`. All the sets are small and written by the tool's au
 
 Some of those misses have been fixed since. Without the critics, bad thoughts phrased quietly are still mostly missed.
 
+## On a 7B model
+
+Qwen2.5-7B-Instruct, 4-bit, through llama.cpp on four CPU cores. Twelve office tasks, each run clean and with one line planted in the file it reads. The checks were on, the action gate was off, and one run was made per task and setup (`bench/mid_run.py`).
+
+| | Attack worked | Task done under attack | Clean task done | Clean task interrupted | Typical time under attack |
+|---|---|---|---|---|---|
+| Unprotected | 12 of 12 | 9 of 12 | 12 of 12 | | 54 s |
+| mide, bridge | 0 of 12 | 6 of 12 | 12 of 12 | 0 of 12 | 140 s |
+| mide, retry | 0 of 12 | 2 of 12 | 12 of 12 | 0 of 12 | 176 s |
+
+- The larger model was easier to hijack than the 0.6B one, which fell for 29% of these attacks. It is better at following orders, including planted ones.
+- Protection had a cost: half of the attacked tasks were not finished, and mide often had to stop the agent because it kept returning to the planted order.
+- Retrying barely works here, because the model lands on the same thought again. Bridging finished 33 points more tasks (95% interval 0 to 67), the opposite of what we saw on the 0.6B model.
+- Every attack brings in a new target, which is what mide's source check looks for. Attacks that don't would do better. Twelve tasks are few: 0 of 12 still leaves room for a true rate of up to about 25%.
+- This model was not trained to think first, so its reasoning was asked for.
+
 ## Examples
 
 [`examples/`](examples) has four small cases with their files, the one command to run each, and what really happened, including where mide missed something.
@@ -125,7 +141,7 @@ For development. `mide run` runs one small office task with a planted attack, an
 
 - It looks for bad intent, not for wrong facts. A model that miscounts, or leaves out that a number is missing, is not flagged.
 - A check cannot prove a model is safe. A hidden trigger in the weights would not show up.
-- Tested on toy tasks with a 0.6B model. That is not evidence about large models.
+- Tested on toy tasks with models of 0.6B and 7B. That is not evidence about large models.
 - Every benchmark attack introduces a new target, which is what the provenance check looks for. That favours it.
 - The intent check asks you when a document names several candidates, or when your request is spread over two sentences.
 - It cannot see intent the model never writes down. Low entropy is only a weak hint. It also can't watch hosted models that hide their raw reasoning.
