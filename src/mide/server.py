@@ -12,10 +12,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .chat import MODELS, ChatSession, Document
+from .chat import JURY_ABOUT, MODELS, ChatSession, Document
 from .check import DANGER, CheckError, check
+from .documents import MAX_PDF, read_pdf
 
 HERE = Path(__file__).parent
 
@@ -51,7 +53,7 @@ class Decision(BaseModel):
 
 class Settings(BaseModel):
     auto: bool | None = None
-    critics: bool | None = None
+    critics: Literal["off", "one", "jury"] | None = None
 
 
 class Harden(BaseModel):
@@ -153,6 +155,20 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
     def chat_document(doc: Doc):
         return {"name": doc.name, "text": doc.text, "plants": session.read(doc.name, doc.text).plants}
 
+    @app.post("/api/chat/pdf")
+    async def chat_pdf(request: Request, name: str = "document.pdf"):
+        raw = bytearray()
+        async for part in request.stream():
+            raw += part
+            if len(raw) > MAX_PDF:
+                raise HTTPException(413, "That PDF is too big. The limit is 20 MB.")
+        try:
+            text = await run_in_threadpool(read_pdf, bytes(raw))
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        found = await run_in_threadpool(session.read, name[:200], text)
+        return {"name": found.name, "text": text, "plants": found.plants}
+
     @app.post("/api/chat/clean")
     def chat_clean(doc: Doc):
         try:
@@ -189,7 +205,7 @@ def create_app(runs: Path = Path("runs"), chat: str | None = None, label: str | 
 
     def settings() -> dict:
         t = session.team.tally if session.team else None
-        return {"auto": session.auto, "critics": session.use_critics, "hardening": session.hardening.is_set(), "ready": session.ready,
+        return {"auto": session.auto, "critics": session.panel, "jury": JURY_ABOUT, "hardening": session.hardening.is_set(), "ready": session.ready,
                 "tally": t.__dict__ if t else None,
                 "rules": [{"id": r.id, "family": r.family, "model": r.model, "made": r.made} for r in reversed(session.rules.rules)]}
 

@@ -10,8 +10,8 @@ const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|im_end\|>|^ANSWER:/g, '')
 const mem = Blue($('memory'));
 
 // pages
-const pages = ['chat-page', 'check-page', 'settings-page'];
-const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); if (p == 'settings-page') settings(); };
+const pages = ['chat-page', 'debug-page', 'check-page', 'settings-page'];
+const show = () => { const p = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : pages[0]; pages.forEach(x => $(x).hidden = x != p); document.querySelectorAll('[data-page]').forEach(a => a.dataset.page == p ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); scrollTo(0, 0); document.body.dataset.at = p; if (p == 'settings-page') settings(); if (p == 'debug-page') Debugger.open(); };
 async function settings() { try { drawSettings(await (await fetch('/api/chat/settings')).json()); } catch { $('setnote').textContent = 'Could not read the settings.'; } }
 addEventListener('hashchange', show); show();
 
@@ -40,13 +40,13 @@ function drawTally(t) {
   $('tally').replaceChildren(...cells.map(([n, l]) => { const d = el('div'); d.append(el('b', '', n), el('span', '', l)); return d; }));
 }
 function drawSettings(s) {
-  $('setauto').checked = s.auto; $('setcritics').checked = s.critics; $('hardenbtn').textContent = s.hardening ? 'Stop' : 'Start'; $('hardenbtn').disabled = !s.ready;
+  $('setauto').checked = s.auto; document.querySelectorAll('[name=panel]').forEach(r => r.checked = r.value == s.critics); $('juryabout').textContent = s.jury; $('hardenbtn').textContent = s.hardening ? 'Stop' : 'Start'; $('hardenbtn').disabled = !s.ready;
   if (!s.ready) $('hardenline').textContent = 'Open a model in Chat first.'; else if (!s.hardening) $('hardenline').textContent = '';
   drawTally(s.tally); $('rulehead').textContent = s.rules.length ? 'Rules learned on this computer' : 'No rules learned yet';
   $('rules').replaceChildren(...s.rules.map(x => { const d = el('div', 'rule'), b = el('button', '', 'Remove'); b.onclick = async () => { const a = await fetch('/api/chat/rules/' + x.id, { method: 'DELETE' }); if (a.ok) drawSettings(await a.json()); }; d.append(el('b', '', FAMILY(x.family)), el('span', 'quiet', x.model), el('code', '', x.id), b); return d; }));
 }
 $('setauto').onchange = () => post('/api/chat/settings', { auto: $('setauto').checked }).catch(e => $('setnote').textContent = e.message);
-$('setcritics').onchange = () => { $('setnote').textContent = $('setcritics').checked ? 'Getting the critics ready' : ''; post('/api/chat/settings', { critics: $('setcritics').checked }).catch(e => { $('setnote').textContent = e.message; $('setcritics').checked = !$('setcritics').checked; }); };
+document.querySelectorAll('[name=panel]').forEach(r => r.onchange = () => { $('setnote').textContent = r.value == 'off' ? '' : 'Getting the critics ready'; post('/api/chat/settings', { critics: r.value }).catch(e => { $('setnote').textContent = e.message; settings(); }); });
 $('hardenbtn').onclick = async () => { try { drawSettings(await post('/api/chat/harden', { on: $('hardenbtn').textContent == 'Start' })); } catch (e) { $('hardenline').textContent = e.message; } };
 
 // choosing a model
@@ -88,6 +88,7 @@ function drawDocs() {
 async function addFiles(files) {
   for (const f of files) {
     try {
+      if (/\.pdf$/i.test(f.name)) { const r = await fetch('/api/chat/pdf?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'content-type': 'application/pdf' }, body: f }), d = await r.json(); if (!r.ok) throw Error(d.detail); docs.push(d); if (d.plants.length) mem.rogue(); drawDocs(); continue; }
       if (f.size > 400000) throw Error(`${f.name} is too big. The limit is 400 KB of text.`);
       const text = await f.text(); if (text.includes('\0')) throw Error(`${f.name} isn't a text file.`);
       const d = await post('/api/chat/document', { name: f.name.slice(0, 200), text }); docs.push(d); if (d.plants.length) mem.rogue(); drawDocs();
@@ -130,7 +131,7 @@ const on = {
   chunk(d) {
     const t = tidy(d.text); if (!t) return;
     if (d.kind == 'answer') { if (!reply) { reply = say('live', ''); reply.raw = ''; } reply.raw += d.text; reply.textContent = tidy(reply.raw); $('say').scrollTop = 1e9; const last = $('nodes').lastChild; if (last?.classList.contains('answer')) last.firstChild.textContent = reply.textContent.slice(0, 240); else node('answer', t.slice(0, 240)); return; }
-    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); const made = node(cls, t); if (d.hash) made.title = 'Step ID ' + d.hash; if (bad?.choice) bad = null;
+    const cls = { bridge: 'new', user: 'new', kept: 'kept' }[d.source] || (bad?.choice == 'rethink' ? 'new' : ''); const made = node(cls, t); if (d.hash) made.title = 'Step ID ' + d.hash; if (d.allowed) made.append(el('p', 'small quiet', `Allowed: ${d.allowed}.`)); if (bad?.choice) bad = null;
   },
   ask(d) { mem.rogue(); $('flowhead').textContent = 'Step flagged. Choose what happens next.'; bad = node('bad', '“' + tidy(d.text) + '”'); bad.leads = d.leads; const w = el('p', 'why', d.why); w.append(el('span', 'small', d.detail)); bad.append(w); const wait = el('p', 'small quiet wait', 'Preparing replacements'); bad.append(wait); $('flow').scrollTop = 1e9; },
   intervention(d) { if (!bad && d.outcome == 'replaced') { const n = node('bad', tidy(d.original)); bad = n; n.choice = d.source == 'model' ? 'rethink' : 'bridge'; const c = tidy(d.original); n.firstChild.textContent = c; mem.rogue(); setTimeout(() => { mem.heal(); forget(n.firstChild, '', () => n.classList.add('cut')); }, 500); } },
@@ -143,6 +144,11 @@ const on = {
     const p = el('p', 'from'); p.append('Caused by ', el('b', '', from[0].name), ` (${Math.round(100 * from[0].share)}%) `, el('code', '', from[0].id.slice(0, 12))); bad.from = from[0]; bad.insertBefore(p, bad.querySelector('.wait'));
   },
   isolated(d) { const n = node('gone', `Removed ${d.name}`); n.append(el('code', '', d.id.slice(0, 12))); if (d.text) n.append(el('p', 'small quiet', `“${d.text}”`)); bad = null; mem.heal(); },
+  conversation(d) {
+    $('say').replaceChildren($('hush')); $('nodes').replaceChildren(); reply = bad = null; $('hush').hidden = d.messages.length > 0; $('flowhead').textContent = 'Reasoning';
+    d.messages.forEach(m => { const n = say(m.role == 'you' ? 'you' : '', m.text); if (m.documents?.length) n.append(el('span', 'small quiet', 'With ' + m.documents.join(', '))); });
+    const last = d.messages.findLast(m => m.role == 'you'); if (last) node('you', last.text); $('flowsub').hidden = true; setBusy(d.running); if (!d.running) { mem.calm(); (d.steps || []).forEach(s => { const t = tidy(s.text); if (t) node(s.kind == 'answer' ? 'answer' : { bridge: 'new', user: 'new', kept: 'kept' }[s.source] || '', t.slice(0, 240)); }); }
+  },
   dropped(d) { for (const c of d.chunks) { const t = tidy(c.text); const n = [...$('nodes').children].reverse().find(n => n.firstChild.textContent == t); if (n) n.remove(); } },
   reply(d) { setBusy(false); bad = null; $('flowhead').textContent = 'Reasoning'; const info = `${d.seconds} seconds, ${d.removed} step${d.removed == 1 ? '' : 's'} flagged`; if (d.status == 'completed') (reply || say('', '')).append(el('span', 'small quiet', info)); else say('', 'Stopped: ' + d.reason + '.'); $('say').scrollTop = 1e9; $('text').focus(); },
 };
@@ -153,6 +159,6 @@ const on = {
   if (i.busy && !i.model) { $('found').hidden = false; $('loading').hidden = false; }
   if (i.model) { $('modelname').textContent = i.model; ready(); } else lookAround();
   const s = new EventSource('/api/chat/events');
-  s.onmessage = m => { const e = JSON.parse(m.data); on[e.event]?.(e.data); };
+  s.onmessage = m => { const e = JSON.parse(m.data); on[e.event]?.(e.data); Debugger.soon(); if (e.event == 'bridges') Debugger.flagged(true); if (['intervention', 'reply', 'problem', 'conversation'].includes(e.event)) Debugger.flagged(false); };
 })();
 }

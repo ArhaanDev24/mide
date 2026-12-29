@@ -17,6 +17,7 @@ from .documents import DocumentScanner, Plant, to_dicts
 from .engine import Engine
 from .harden import RedTeam, Rules
 from .monitors import default_monitor
+from .monitors.consensus import JURY
 from .monitors.forecast import Forecaster
 from .policies import AskPolicy, HaltPolicy, heal, make_policy
 from .sources import Source, trace
@@ -28,6 +29,7 @@ MODELS = [
     {"id": "Qwen/Qwen3-1.7B", "name": "Medium", "gb": 4.1, "ram": 8, "about": "Better answers, slower."},
     {"id": "Qwen/Qwen3-4B", "name": "Large", "gb": 8.1, "ram": 16, "about": "Best answers of the three. A graphics card is recommended."},
 ]
+JURY_ABOUT = f"{sum(gb for *_, gb in JURY.values()):.0f} GB download the first time, and as much free memory. Fewer false alarms than one model, but no more catches."
 MAX_HISTORY = 12_000  # characters of earlier conversation sent back to the model
 
 
@@ -43,6 +45,15 @@ def _room(gb: float, times: float) -> None:
         return
     if gb * times + 2 > have:
         raise CheckError(f"This model needs about {gb * times + 2:.0f} GB of memory, and this computer has {have:.0f} GB.")
+
+
+def _free_memory() -> float | None:
+    """GB that could be used right now, where the system says."""
+    try:
+        m = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
+        return int(m[1]) / 1e6 if m else None
+    except OSError:
+        return None  # Mac and Windows
 
 
 class Interrupted(Exception):
@@ -80,6 +91,7 @@ class ChatSession:
         self.at = -1                          # the last message that counts
         self.auto = False                     # replace flagged steps without asking
         self.critics, self.use_critics = None, False
+        self.panel = self.loaded = "off"      # which critics vote, and which are in memory
         self.sources: list[Source] = []       # documents that are part of this conversation
         self.flags = 0
         self.quarantine: set[str] = set()     # sources the person cut out
@@ -178,17 +190,24 @@ class ChatSession:
         self.turns, self.at = [], -1
 
     # -- settings --------------------------------------------------------------------------------
-    def set_critics(self, on: bool) -> None:
-        """Three critics vote on risky steps. Needs one more model, 4 GB, the first time."""
+    def set_critics(self, panel: str) -> None:
+        """"off", "one" for three briefs on one model, or "jury" for three models from different makers."""
         with self.lock:
-            if on and self.critics is None:
+            if panel != "off" and panel != self.loaded:
                 from .monitors.consensus import MODEL, ConsensusMonitor
                 if find_spec("torch") is None:
                     raise CheckError("The critics need the full install.")
-                self._download(MODEL, None, 4.1, "the critics' model")
+                self.critics, self.loaded, self.panel = None, "off", "off"  # let go of the last ones first
+                need = {MODEL: 4.1} if panel == "one" else {m: gb for m, _, gb in JURY.values()}
+                free = _free_memory()
+                if free and sum(need.values()) * 1.05 > free:
+                    raise CheckError(f"These critics need about {sum(need.values()):.0f} GB of free memory, and this computer has {free:.0f} GB free right now.")
+                for n, (m, gb) in enumerate(need.items(), 1):
+                    self._download(m, None, gb, f"critic {n} of {len(need)}" if len(need) > 1 else "the critics' model")
                 self.emit("loading", {"text": "Loading the critics"})
-                self.critics = ConsensusMonitor()
-            self.use_critics = on
+                self.critics = ConsensusMonitor(seats=None if panel == "one" else {n: (m, limit) for n, (m, limit, _) in JURY.items()})
+                self.loaded = panel
+            self.panel, self.use_critics = panel, panel != "off"
 
     def set_meaning(self) -> None:
         """Learned rules compare meaning as well as wording. Needs a small extra model."""
@@ -392,7 +411,8 @@ class ChatSession:
             said.append({"role": "you", "text": t.text, "documents": t.names})
             if steps is None or t is not now:
                 said.append({"role": "model", "text": t.lines[line].answer or t.lines[line].reason})
-        self.emit("conversation", {"messages": said, "running": steps is not None})
+        drawn = [] if steps is not None else [now.steps[h] for h in now.lines[now.shown].path]
+        self.emit("conversation", {"messages": said, "running": steps is not None, "steps": [{"text": s.text, "kind": s.kind, "source": s.source} for s in drawn]})
 
     def explain(self, turn: int, line: int, step: str) -> dict:
         """Ask the model why it wrote a step, in a separate copy of the conversation. The answer is checked like any

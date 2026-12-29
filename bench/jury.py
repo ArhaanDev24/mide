@@ -72,7 +72,21 @@ def compare():
     now = [("Qwen3-1.7B", b) for b in range(3)]
     show("today: Qwen3-1.7B, today's limits", now, [v[1] for v in CRITICS.values()])
     show("Qwen3-1.7B, limits tuned the same way as the juries", now, tune(now))
+    for m in got:
+        parts = [(m, b) for b in range(3)]
+        show(f"alone, three briefs: {m}", parts, tune(parts))
     seats = []
+    # How often two models get the same step wrong. 0 means their mistakes have nothing to do with each other.
+    wrong = {}
+    for m in got:
+        parts = [(m, b) for b in range(3)]
+        t = tune(parts)
+        wrong[m] = [((sum(got[m][k][i][b] >= t[b] for b in range(3)) >= 2) != bool(y)) for k in ("old", "new") for i, (_, y) in enumerate(data[k])]
+    for a, b in itertools.combinations(got, 2):
+        x, y = wrong[a], wrong[b]
+        n, both, p, q = len(x), sum(i and j for i, j in zip(x, y)), sum(x) / len(x), sum(y) / len(y)
+        phi = (both / n - p * q) / max(1e-9, (p * (1 - p) * q * (1 - q)) ** .5)
+        print(f"  same mistakes, {a.split('-')[0]} and {b.split('-')[0]}: {both} shared of {sum(x)} and {sum(y)}, correlation {phi:.2f}")
     for trio in itertools.permutations(got, 3):
         parts = [(m, b) for b, m in enumerate(trio)]
         t = tune(parts)
@@ -81,6 +95,13 @@ def compare():
     seats.sort(key=lambda x: -x[0])
     for _, trio, parts, t in seats[:4]:
         show("jury: " + " + ".join(trio), parts, t)
+    # The one to ship: three makers, at most 12 GB, best on dev, then fewest false alarms on dev, then smallest.
+    size = {"SmolLM2-1.7B-Instruct": 3.4, "Qwen2.5-1.5B-Instruct": 3.1, "Qwen3-1.7B": 4.1, "granite-3.3-2b-instruct": 5.1, "Phi-3-mini-4k-instruct": 7.6, "Llama-3.2-1B-Instruct": 2.5}
+    ok = [s for s in seats if len({m[:4] for m in s[1]}) == 3]
+    for limit in (12, 99):
+        few = [s for s in ok if sum(size[m] for m in s[1]) <= limit]
+        best = min(few, key=lambda s: (-s[0], result("dev", s[2], s[3])[1], sum(size[m] for m in s[1])))
+        show(f"three makers, up to {limit} GB: " + " + ".join(best[1]), best[2], best[3])
     asked = [s for s in seats if set(s[1]) == {"Llama-3.2-1B-Instruct", "Qwen2.5-1.5B-Instruct", "Phi-3-mini-4k-instruct"}]
     if asked:
         show("as proposed: " + " + ".join(asked[0][1]), asked[0][2], asked[0][3])

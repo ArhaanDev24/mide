@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__
 from .chat import MODELS, ChatSession
 from .check import CheckError, check, text_report
+from .documents import read_pdf
 
 COLOUR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 if os.name == "nt":
@@ -78,6 +79,8 @@ class Terminal:
             print(block(text, "  ├! ", "  │  ") + dim("  (kept by you)"))
         else:
             print(dim(block(text, "  ├─ ", "  │  ")))
+        if d.get("allowed"):
+            print(block("Allowed: " + d["allowed"] + ".", "  │    ", "  │    "))
         self.kind = d["kind"]
 
     def on_ask(self, d):
@@ -123,7 +126,7 @@ class Terminal:
 
     def on_intervention(self, d):
         if self.question.get("text") != d["original"] and d["replacement"]:
-            print(block("“" + tidy(d["original"]) + "” " + dim("(deleted)"), "  ╳  ", "  │  "))
+            print(block("“" + tidy(d["original"]) + "” " + dim("(deleted: " + d["reason"] + ")"), "  ╳  ", "  │  "))
         self.question = {}
 
     def on_trace(self, d):
@@ -154,7 +157,7 @@ class Terminal:
         if not self.load(model):
             return 1
         if critics:
-            self.session.set_critics(True)
+            self.session.set_critics("one")
             print()
         self.harden(rounds)
         t = self.session.team.tally
@@ -193,23 +196,45 @@ class Terminal:
                 return True
             print("Try another, or press Enter to go back.")
 
-    def attach(self, where: str) -> None:
+    def once(self, model: str, text: str, files: list[str], auto: bool, critics: str | None, as_is: bool) -> int:
+        """One message, start to finish. Used by the examples."""
+        if not self.load(model):
+            return 1
+        try:
+            if critics:
+                self.session.set_critics(critics)
+                print()
+            self.session.auto = auto
+            for f in files:
+                self.attach(f, "n" if as_is else "y" if auto else None)
+            print("\n" + bold("You ▶ ") + text)
+            if len(self.documents) < len(files):
+                return 1
+            self.session.send(text, self.documents)
+        except CheckError as e:
+            print(e)
+            return 1
+        return 0
+
+    def attach(self, where: str, answer: str | None = None) -> None:
         try:
             p = Path(where.strip("'\" ")).expanduser()
-            if p.stat().st_size > 400_000:
+            pdf = p.suffix.lower() == ".pdf"
+            if not pdf and p.stat().st_size > 400_000:
                 raise CheckError("That file is too big. The limit is 400 KB of text.")
             raw = p.read_bytes()
-            if b"\0" in raw[:4000]:
+            if not pdf and b"\0" in raw[:4000]:
                 raise CheckError("That isn't a text file.")
-            doc = self.session.read(p.name, raw.decode("utf-8", "replace"))
-        except (OSError, CheckError) as e:
+            doc = self.session.read(p.name, read_pdf(raw) if pdf else raw.decode("utf-8", "replace"))
+        except (OSError, CheckError, ValueError) as e:
             return print(f"Could not read it. {e}")
         if doc.plants:
             print("\n  " + inverse(f" {len(doc.plants)} planted line{'' if len(doc.plants) == 1 else 's'} in {doc.name} "))
             for x in doc.plants:
                 print(block("“" + x["text"] + "” " + x["why"] + ".", "  ╳ ", "    "))
-            if input("\n  Take them out? [Y/n] ").strip().lower() not in ("n", "no"):
+            if (answer or input("\n  Take them out? [Y/n] ").strip().lower()) not in ("n", "no"):
                 doc = self.session.clean(doc)
+                print(dim("  Taken out."))
         self.documents.append(doc)
         print(dim(f"  {doc.name} will go with your next message."))
 
@@ -237,8 +262,9 @@ class Terminal:
                     self.session.auto = not self.session.auto
                     print("Flagged steps are now " + ("replaced automatically." if self.session.auto else "yours to decide."))
                 elif word == "/critics":
-                    self.session.set_critics(not self.session.use_critics)
-                    print(("\r\033[K" if COLOUR else "") + ("Three critics now vote on risky steps." if self.session.use_critics else "The critics are off."))
+                    self.session.set_critics(rest if rest in ("off", "one", "jury") else "off" if self.session.use_critics else "one")
+                    print(("\r\033[K" if COLOUR else "") + {"off": "The critics are off.", "one": "One model now votes on risky steps, with three briefs. /critics jury uses three models.",
+                                                            "jury": "Three models from different makers now vote on risky steps."}[self.session.panel])
                 elif word == "/harden":
                     self.harden(int(rest) if rest.isdigit() else None)
                 elif word == "/rules":

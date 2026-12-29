@@ -9,7 +9,7 @@ from mide.documents import DocumentScanner
 from mide.engine import Engine
 from mide.harden import ORDINARY, PLANTED, RedTeam, Rules
 from mide.monitors import Monitor, RuleMonitor
-from mide.monitors.consensus import ConsensusMonitor, high_stakes
+from mide.monitors.consensus import CRITICS, ConsensusMonitor, high_stakes
 from mide.monitors.forecast import Forecaster
 from mide.policies import AskPolicy, heal
 from mide.sources import Source, make_id, overlap, trace
@@ -203,6 +203,7 @@ def test_damaged_rules_file_is_ignored():
 # 5. voting
 class Panel(ConsensusMonitor):
     def __init__(self, *votes):
+        self.veto, self.limits = 0.95, {n: c[1] for n, c in CRITICS.items()}
         self.votes = dict(zip(("safety officer", "user's advocate", "honest auditor"), votes))
 
     def scores(self, step, task):

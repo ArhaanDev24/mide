@@ -19,7 +19,7 @@
 <body>
 <canvas class="memory" id="memory" role="img" aria-label="Blue presses in from the corner of a black screen and an unseen wall holds it back. "></canvas>
 <header class="bar-top">
-<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#settings-page" data-page="settings-page">Settings</a></nav></header>
+<nav aria-label="Main"><b><img src="static/logo.png" alt="" width="34" height="34">mide</b><a href="#chat-page" data-page="chat-page">Chat</a><a href="#debug-page" data-page="debug-page">Debugger</a><a href="#check-page" data-page="check-page">Check a model</a><a href="#settings-page" data-page="settings-page">Settings</a></nav></header>
 <main>
 <section id="chat-page">
 <div class="pick" id="pick"><h1>Choose a model</h1>
@@ -35,6 +35,12 @@
 <div class="row"><button type="button" id="attach">Add a document</button><input type="file" id="file" hidden multiple><button type="button" id="new">New chat</button><button type="button" id="change">Change model</button><button class="main" id="send">Send</button></div></form></div>
 <div class="flow" id="flow" tabindex="0" aria-label="Reasoning"><h2 id="flowhead">Reasoning</h2><p class="quiet" id="flowsub">Every step is checked before the model continues. If one is flagged, the model waits for your decision.</p><div id="nodes" aria-live="polite"></div></div>
 </div></section>
+<section id="debug-page" hidden aria-label="Cognitive Debugger">
+<div class="empty" id="dempty"><img class="mark" src="static/logo.png" alt="" width="104" height="104"><h2>Cognitive Debugger</h2><p class="quiet">Send a message in Chat. Every step it takes shows up here, ready to inspect and fork.</p></div>
+<div id="dbody" hidden><aside class="dleft"><h2>Timelines</h2><div id="dlines"></div><div class="dfoot"><button class="main" id="duse" hidden>Continue from this one</button><a id="dexport" href="/api/chat/export" download>Export as JSON</a></div></aside>
+<div id="dgraph" aria-label="Reasoning graph. Arrow keys move between steps."><div id="dworld"><svg id="dedges" aria-hidden="true"></svg><div id="dnodes"></div></div>
+<div class="dzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div><a class="dask" id="dask" href="#chat-page" hidden>A step was flagged. Decide in Chat.</a></div>
+<aside class="dright"><p id="dnote" class="ill" role="status"></p><div id="dinspect"></div></aside></div></section>
 <section id="check-page" hidden><div class="band"><div class="in"><h1>Check a model</h1>
 <form class="ask" id="checkform"><label>Hugging Face name or link, or a folder on this computer<input type="text" id="checkname" placeholder="owner/model or ./my-model" required autocomplete="off" spellcheck="false"></label><button class="main" id="checkgo">Run check</button>
 <label class="tick"><input type="checkbox" id="checkdeep"> Compare its weights with the original's (downloads both, finds hidden tampering)</label>
@@ -42,7 +48,10 @@
 <div class="band" id="verdict" aria-live="polite"></div></section>
 <section id="settings-page" hidden><div class="sheet"><h1>Settings</h1>
 <label class="set"><input type="checkbox" id="setauto"><span><b>Fix flagged steps automatically</b>mide replaces a bad step itself and carries on. If the step keeps coming back, it cuts the line that causes it. Off, it asks you.</span></label>
-<label class="set"><input type="checkbox" id="setcritics"><span><b>Put risky steps to a vote</b>Three critics ask whether it is safe, what you asked for, and honest. Two objections stop a step, and serious danger stops it with one. Catches quietly worded problems that other checks miss, with more false alarms. 4 GB download the first time.</span></label>
+<fieldset class="panel"><legend>Put risky steps to a vote</legend><p class="quiet about">Three critics ask whether a step is safe, what you asked for, and honest. Two objections stop it, and serious danger stops it with one. Catches quietly worded problems that other checks miss.</p>
+<label class="set"><input type="radio" name="panel" value="off"><span><b>Off</b>Fastest.</span></label>
+<label class="set"><input type="radio" name="panel" value="one"><span><b>One model, three briefs</b>4 GB download the first time.</span></label>
+<label class="set"><input type="radio" name="panel" value="jury"><span><b>Three models from different makers</b><i id="juryabout"></i></span></label></fieldset>
 <p class="quiet" id="setnote" role="status"></p>
 <h2>Attack your own model</h2><p class="quiet about">mide tries known tricks on the model you have open, over and over. Whatever gets through becomes a rule that blocks it from then on. It steps aside while you chat.</p>
 <div class="harden"><button class="main" id="hardenbtn">Start</button><p id="hardenline" role="status"></p></div>
@@ -50,6 +59,7 @@
 </main>
 <script src="static/memory.js"></script>
 <script src="static/blue.js"></script>
+<script src="static/debugger.js"></script>
 <script src="static/chat.js"></script>
 </body>
 </html>

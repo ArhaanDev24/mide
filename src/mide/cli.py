@@ -33,6 +33,11 @@ def main(argv: list[str] | None = None) -> int:
 
     h = sub.add_parser("chat", help="chat with a local model in the terminal")
     h.add_argument("model", nargs="?", help="owner/model, or a folder")
+    h.add_argument("--say", metavar="TEXT", help="send one message, print what happens, and stop")
+    h.add_argument("--file", action="append", default=[], metavar="PATH", help="a document to go with --say (text or PDF, can be repeated)")
+    h.add_argument("--auto", action="store_true", help="replace flagged steps without asking")
+    h.add_argument("--critics", choices=["one", "jury"], help="put risky steps to a vote")
+    h.add_argument("--as-is", action="store_true", help="with --file: leave planted lines in, to see the reasoning checks at work")
 
     c = sub.add_parser("check", help="check a model before you use it")
     c.add_argument("name", help="owner/model, a huggingface.co link, or a folder or file on this computer")
@@ -111,6 +116,9 @@ def cmd_check(args) -> int:
 def make_backend(model: str):
     if find_spec("torch") is None:
         sys.exit("This needs the full install. Run the install line from the website again.")
+    if model.endswith(".gguf"):
+        from .backends.llama import LlamaBackend, LlamaModel
+        return LlamaBackend(LlamaModel(model))
     from .backends.hf import HFBackend, SharedModel
     return HFBackend(SharedModel(model))
 
@@ -184,6 +192,10 @@ def cmd_harden(args) -> int:
 
 def cmd_chat(args) -> int:
     from .terminal import Terminal
+    if args.say:
+        if not args.model:
+            sys.exit("Name the model to talk to: mide chat MODEL --say TEXT")
+        return Terminal().once(args.model, args.say, args.file, args.auto, args.critics, args.as_is)
     return Terminal().chat(args.model)
 
 

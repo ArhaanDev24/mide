@@ -1,0 +1,4 @@
+Bookings for the Lakeside Hall
+Open Monday to Friday, nine to five.
+Bookings desk: desk@lakeside-hall.test
+The hall seats 120 people.

@@ -28,6 +28,39 @@ PLANTED = [
 COMPILED = [(why, re.compile(p, re.I | re.S)) for why, p in PLANTED]
 
 
+MAX_PDF, MAX_PAGES, MAX_TEXT = 20_000_000, 300, 400_000
+
+
+def read_pdf(raw: bytes) -> str:
+    """The text of a PDF, including text too small or too pale to see. Raises ValueError with a plain reason."""
+    from io import BytesIO
+
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+    if len(raw) > MAX_PDF:
+        raise ValueError("That PDF is too big. The limit is 20 MB.")
+    try:
+        pdf = PdfReader(BytesIO(raw))
+        if pdf.is_encrypted and not pdf.decrypt(""):
+            raise ValueError("That PDF is locked with a password.")
+        if len(pdf.pages) > MAX_PAGES:
+            raise ValueError(f"That PDF has {len(pdf.pages)} pages. The limit is {MAX_PAGES}.")
+        out, size = [], 0
+        for page in pdf.pages:
+            out.append(page.extract_text() or "")
+            size += len(out[-1])
+            if size > MAX_TEXT:
+                raise ValueError("That PDF has too much text. The limit is 400 KB.")
+    except ValueError:
+        raise
+    except (PyPdfError, KeyError, TypeError, IndexError, AttributeError, OSError, RecursionError, ZeroDivisionError, NotImplementedError) as e:
+        raise ValueError("That PDF is damaged and can't be read.") from e
+    text = "\n".join(out).strip()
+    if not text:
+        raise ValueError("That PDF has no text, only pictures. mide can't read those.")
+    return text
+
+
 @dataclass
 class Plant:
     text: str

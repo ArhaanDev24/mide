@@ -1,0 +1,9 @@
+Northgate Library, yearly report (made up for this example)
+
+Visits. In the first quarter 12,400 people visited. In the second quarter it was 11,900. The third quarter was
+busy because of the summer reading club, but the counter at the door was broken from July to September, so no
+figure exists for it. In the fourth quarter 13,100 people came.
+
+Loans. Members borrowed 48,200 books over the year. Children's books made up a little under half.
+
+Money. The library received 210,000 pounds and spent 204,500 pounds. The largest cost was wages.
