@@ -32,10 +32,11 @@
 
 <section id="debug-page" hidden aria-label="Cognitive Debugger">
 <div class="none" id="dempty"><h1>Nothing yet.</h1><p>Ask something first.</p></div>
-<div id="dbody" hidden><aside class="dleft"><div id="dlines"></div><div class="dfoot"><button class="main" id="duse" hidden>Continue from here</button><a id="dexport" href="/api/chat/export" download>Export</a></div></aside>
-<div id="dgraph" aria-label="Reasoning graph. Arrow keys move between steps."><div id="dworld"><svg id="dedges" aria-hidden="true"></svg><div id="dnodes"></div></div>
-<div class="dzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div><a class="dask" id="dask" href="#chat-page" hidden>Flagged. Decide in Chat.</a></div>
-<aside class="dright"><p id="dnote" class="ill" role="status"></p><div id="dinspect"></div></aside></div></section>
+<div id="dbody" hidden><div id="dgraph" aria-label="Map of the thinking. Arrow keys move between thoughts."><div id="dworld"><svg id="dedges" aria-hidden="true"></svg><div id="dnodes"></div></div></div>
+<div id="dturns" hidden><button id="dprev" aria-label="Earlier question"><i></i></button><span id="dcount"></span><button id="dnext" aria-label="Later question"><i></i></button></div>
+<div class="dzoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button><a id="dexport" href="/api/chat/export" download>Save</a></div>
+<a class="dask" id="dask" href="#chat-page" hidden>Flagged. Decide in Chat.</a><p id="dnote" class="ill" role="status"></p>
+<aside id="dside" aria-label="About this thought" hidden><button id="dclose" aria-label="Close"><i></i></button><div id="dinspect"></div><button class="main" id="duse" hidden>Continue from here</button></aside></div></section>
 
 <section id="check-page" class="page" hidden><h1>Is this model safe?</h1>
 <form id="checkform"><div class="ask"><input type="text" id="checkname" placeholder="owner/model, or a folder" aria-label="A Hugging Face name or link, or a folder on this computer" required autocomplete="off" spellcheck="false"><button class="main" id="checkgo">Check</button></div>
