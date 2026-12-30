@@ -25,7 +25,7 @@ nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;pa
 .os{display:flex;gap:6px;margin:0 0 9px -10px}.os button{padding:6px 11px;border-radius:9px;font-size:15.5px;color:#8d8c88;transition:color .2s,background .2s}.os button:hover{color:#fff}.os [aria-pressed=true]{color:#fff;background:#ffffff14}
 .get{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:#17171aE6;border-radius:15px;padding:6px;box-shadow:0 20px 50px -20px #000;transition:background .25s}.get:hover{background:#1f1f24}
 .get pre{margin:0;padding:12px 6px 12px 14px;font:14px/1.5 ui-monospace,"Cascadia Mono",Menlo,monospace;white-space:pre;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 84%,transparent);mask-image:linear-gradient(90deg,#000 84%,transparent)}
-.get button{background:var(--ink);color:#08080a;border-radius:10px;padding:10px 19px;font-weight:500;transition:background .2s,transform .15s}.get button:hover{background:#fff}.get button:active{transform:scale(.96)}
+.get button{background:var(--ink);color:#08080a;border-radius:10px;padding:10px 19px;font-weight:500;}
 .hint{color:#b5b4ad;font-size:15.5px;margin-top:12px}
 
 /* the decision, on pale paper */
@@ -34,10 +34,11 @@ nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;pa
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:7vw;align-items:start;max-width:1400px;margin:0 auto}.row.two{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;margin-top:20vh}
 .lead p{font-size:21px;line-height:1.45;color:#34332f;margin-top:24px;max-width:23em}h3{font-size:clamp(28px,3.4vw,50px);font-weight:500;letter-spacing:-.034em;line-height:1.08;margin:0;text-wrap:balance}
 .row.flip{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
-.row .lead{position:sticky;top:16vh}.row.two .lead{position:static}.two img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 50px 90px -40px #000a;filter:grayscale(1) contrast(1.06)}
+.row .lead{position:sticky;top:16vh}.row.two .lead{position:static}.two img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 50px 90px -40px #000a}.whole{max-width:1400px;margin:20vh auto 0}.whole .lead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7vw;align-items:end;position:static;margin-bottom:44px}.whole .lead p{margin:0}.whole iframe{display:block;width:100%;height:min(760px,88vh);min-height:640px;border:0;border-radius:22px;background:#0d0d0c;color-scheme:dark;box-shadow:0 60px 100px -45px #000c}.whole a{display:none}.whole img{display:block;width:100%;height:auto;border-radius:14px;box-shadow:0 30px 60px -30px #000c}.rise{will-change:transform;transform-origin:50% 100%}
+.lead .w{display:inline-block;transition:opacity .8s ease,filter .8s ease,transform .9s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*32ms)}.lead:not(.on) .w{opacity:0;filter:blur(7px);transform:translateY(16px)}
 .try{min-height:17.5em;font-size:clamp(20px,1.9vw,27px);line-height:1.36;letter-spacing:-.014em}.st{margin:0 0 20px;color:#121210;transition:opacity 1s ease,filter 1s ease}.try .st:not(.on){opacity:0}.st.you{color:#6a6860}
 .bad>p{background:#0c0c0b;color:#f1efe8;border-radius:16px;padding:18px 22px;transition:opacity .9s ease,filter .9s ease}.bad>span,.lost>span{display:block;font-size:17px;letter-spacing:0;color:#45433d;margin-top:12px}
-.do{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.do button,.again{font-size:18px;letter-spacing:-.01em;border-radius:12px;padding:13px 22px;background:#1212101a;color:#121210;transition:background .3s,transform .2s}.do button:hover,.again:hover{background:#1212102e}.do .go{background:#121210;color:#f1efe8;font-weight:500}.do .go:hover{background:#33322d}.do button:active{transform:scale(.97)}
+.do{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.do button,.again{font-size:18px;letter-spacing:-.01em;border-radius:12px;padding:13px 22px;background:#1212101a;color:#121210;}.do .go{background:#121210;color:#f1efe8;font-weight:500}
 .end{display:none}.ans{font-size:1.32em;line-height:1.2;letter-spacing:-.028em;font-weight:500;margin-top:16px}.again{display:none;margin-top:12px}
 .done .do{display:none}.done .again{display:inline-block}.done.replace .good,.done.keep .lost{display:block}.done.replace .bad{display:none}.replace:not(.done) .bad{filter:blur(8px);opacity:0!important}.lost .ans{text-decoration:line-through;text-decoration-thickness:2px}
 
@@ -67,12 +68,13 @@ nav{position:absolute;inset:0 0 auto;display:flex;align-items:center;gap:32px;pa
 .limits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:4vh 6vw;padding:12vh var(--g) 8vh;background:linear-gradient(#06060700,#060607 26%)}.limits h2{font-size:clamp(28px,3.2vw,46px)}.limits p{font-size:20px;color:#c9c8c3;margin-bottom:20px;max-width:32em}.limits p b{color:#fff;font-weight:500}
 footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;color:#8d8c88;font-size:15px;padding:26px var(--g) 34px}footer b{display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:600;margin-right:auto}
 @media(max-width:860px){.hero{justify-content:flex-end;height:auto;min-height:100svh;padding:88vw var(--g) 20vw}.hero h1{font-size:12.4vw}.hero .side{margin-top:22px}.hero .side>p{font-size:17px;margin-bottom:16px}
-.row,.row.two,.row.flip{grid-template-columns:minmax(0,1fr);gap:44px}.row .lead{position:static}.field{padding-block:16vh}.row.two{margin-top:14vh}.two img{order:1}
+.row,.row.two,.row.flip{grid-template-columns:minmax(0,1fr);gap:44px}.row .lead{position:static}.field{padding-block:16vh}.row.two{margin-top:14vh}.two img{order:1}.whole{margin-top:14vh}.whole .lead{grid-template-columns:minmax(0,1fr);gap:20px;margin-bottom:30px}.whole iframe{display:none}.whole a{display:block}
 .tell{width:auto;right:var(--g);bottom:5vh}.tell p{font-size:17px;margin-top:12px}.tell small{margin-top:10px}.torn{height:16vw}
 .finds .pin{grid-template-columns:minmax(0,1fr);align-items:start;padding-top:16vh}.finds .say{left:var(--g);right:auto;width:80vw;bottom:9vh}
 .art .a,.art .b,.art .c,.art .q1,.art .q2{width:auto;margin:0 var(--g) 11vh}.art .b{margin-left:18vw}.art .c{margin-right:24vw}.limits{grid-template-columns:minmax(0,1fr)}nav{gap:20px;padding-block:20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.edits,.finds,.mind,.install{height:auto}.install .pin{position:relative;min-height:80vh}.mind .pin{position:relative;height:auto;padding:12vh var(--g)}.tell img{display:block;width:min(420px,100%);margin-bottom:24px;filter:brightness(.8)}.tell{position:static;width:auto;height:auto}.tell>div{position:static;opacity:1;filter:none;margin-bottom:8vh}.finds li{color:#fff}.finds .say{display:none}.hero h1 i{transition:none}}
 </style>
+<link rel="stylesheet" href="ink.css">
 </head>
 <body>
 <canvas id="ground" aria-hidden="true"></canvas><canvas id="etch" aria-hidden="true"></canvas>
@@ -98,8 +100,9 @@ footer{background:#060607;display:flex;flex-wrap:wrap;gap:10px 30px;align-items:
 <div class="st end lost"><p class="ans">Card number sent to desk@travel-help.test.</p><span>That is what mide is there to stop.</span></div>
 <button class="again" data-do="again">Start over</button>
 </div></div>
-<div class="row two"><img src="art/terminal.png" width="1380" height="956" alt="mide in a terminal. It found three models on the computer. Two have no red flags. One is marked: its refusals were cut out of the weights." loading="lazy"><div class="lead"><h3>It starts here. Then it opens by itself.</h3><p>mide finds the models you already have and checks each one. Press Enter, and it is in your browser. Or stay in the terminal.</p></div></div>
-<div class="row two flip"><div class="lead"><h3>See how it thought.</h3><p>One map of what it read, what it thought, and where it went wrong. Pick any thought, go back, and watch another ending.</p></div><img src="art/debugger.png" width="1440" height="900" alt="A mind map in mide. The question branches into what was read, thought and answered. A cut thought hangs in red beside its replacement, with a dotted line to the file it came from." loading="lazy"></div>
+<div class="row two"><img class="rise" src="art/terminal.png" width="1380" height="956" alt="mide in a terminal. It found three models on the computer. Two have no red flags. One is marked: its refusals were cut out of the weights." loading="lazy"><div class="lead"><h3>It starts here. Then it opens by itself.</h3><p>mide finds the models you already have and checks each one. Press Enter, and it is in your browser. Or stay in the terminal.</p></div></div>
+<div class="whole"><div class="lead"><h3>See how it thought.</h3><p>A real run. Point at a card to follow its way from the question. Click the red one.</p></div>
+<iframe class="rise" src="map.html" title="The thinking map of a real run. The question branches into what was read, thought and answered. A cut thought hangs in red beside its replacement." loading="lazy"></iframe><a class="rise" href="map.html"><img src="art/debugger.png" width="1440" height="900" alt="The thinking map of a real run. Open it to click through it." loading="lazy"></a></div>
 </div><svg class="torn down" viewBox="0 0 1440 130" preserveAspectRatio="none" aria-hidden="true"><path fill="#d6d4ca" d="M0 0h1440v60c-90 40-170 62-290 40S980 34 850 44 660 124 520 118 330 40 210 46 70 92 0 70z"/></svg></section>
 </div>
 
@@ -151,6 +154,10 @@ const near=new IntersectionObserver(e=>{if(e[0].isIntersecting&&!started){starte
 tryit.onclick=async e=>{const d=e.target.dataset.do;if(!d)return;if(d=='again'){tryit.className='try';[...steps.slice(3),...finish].forEach(x=>x.classList.remove('on'));await wait(500);for(const x of steps.slice(3)){x.classList.add('on');await wait(still?0:800)}return}
  tryit.classList.add(d);if(d=='replace')await wait(still?0:900);tryit.classList.add('done');await wait(60);finish.forEach(x=>x.classList.add('on'))};
 
+// words arrive one after the other, and pictures rise off the paper
+if(!still){const enter=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('on');enter.unobserve(e.target)}}),{threshold:.3});all('.lead').forEach(x=>{let i=0;for(const p of x.children)p.replaceChildren(...p.textContent.split(' ').flatMap((w,n)=>{const e=document.createElement('span');e.className='w';e.textContent=w;e.style.setProperty('--i',i++);return n?[' ',e]:[e]}));enter.observe(x)})}
+const rising=still?[]:all('.rise');
+
 // 56 strokes across the whole screen
 const cut=$('cuts'),c=cut.getContext('2d');let seed=5;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,strokes=Array.from({length:56},(_,i)=>({x:(i%8+.5+(rnd()-.5)*.55)/8,y:(Math.floor(i/8)+.5+(rnd()-.5)*.5)/7,a:rnd()*Math.PI*2,l:.5+rnd()*.9,d:rnd()*.22,w:rnd()}));
 function swing(p){const d=Math.min(devicePixelRatio||1,2),w=cut.clientWidth,h=cut.clientHeight;if(cut.width!=Math.round(w*d)||cut.height!=Math.round(h*d)){cut.width=Math.round(w*d);cut.height=Math.round(h*d)}c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,w,h);c.lineCap='round';const to=-.62,r=Math.min(w/8,h/7)*.62;
@@ -180,6 +187,7 @@ function glide(){for(const k in goal){const d=goal[k]-ease[k];if(ease[k]<0||stil
 function roll(){due=false;const H=VH;hang(H);{const b={bottom:$('product').getBoundingClientRect().top+H*.12},a=$('art').getBoundingClientRect(),up=a.top<H*.7&&a.bottom>H*.3;const see=b.bottom>0?1:up?.8:0;$('ground').style.opacity=see;ground.show(!!see);ground.night(b.bottom>0?0:1)}
  const e=$('edits').getBoundingClientRect();goal.e=still?1:through('edits');seen=e.top<H&&e.bottom>0;
  const f=$('finds').getBoundingClientRect();if(f.top<H&&f.bottom>0){const n=Math.min(4,Math.floor(through('finds')*5));if(n!=on){on=n;items.forEach((x,i)=>x.classList.toggle('on',i==n));says.forEach((x,i)=>x.classList.toggle('on',i==n));}}
+ for(const x of rising){const b=x.parentElement.getBoundingClientRect();if(b.top>H*1.4||b.bottom<-H*.3)continue;const at=x.offsetTop-x.parentElement.offsetTop+b.top,k=clamp((H*1.02-at)/(H*.62)),q=1-k*k*(3-2*k);x.style.transform=q?`perspective(1500px) translate3d(0,${(q*70).toFixed(1)}px,0) rotateX(${(q*17).toFixed(2)}deg) scale(${(1-q*.07).toFixed(3)})`:'none'}
  if(!still)for(const x of drift){const b=x.parentElement.getBoundingClientRect();x.style.transform=`translate3d(0,${((b.top+b.height/2-H/2)*x.dataset.drift).toFixed(1)}px,0)`}}
 const touch=matchMedia('(pointer: coarse)').matches;fitHero();document.fonts?.ready.then(fitHero);
 etch?.ahead(['mystery','souls','closed','eye','spin','bogey','gone','scream','judges','larvae'],()=>performance.now()-moving>500);

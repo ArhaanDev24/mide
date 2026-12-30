@@ -76,7 +76,7 @@ const STATUS = { running: 'Thinking', completed: 'Finished', halted: 'Stopped', 
 // drawing it: every card is as tall as its words
 const RW = 236, CW = 440, SW = 272, GAP = 60;
 function card(c, w, n) {
-  let e = made.get(c.id); if (!e) { e = el(c.label ? 'div' : 'button', ''); e.style.setProperty('--d', (fresh ? n : 0) + 'ms'); e.dataset.id = c.id; e.classList.add('in'); made.set(c.id, e); $('dnodes').append(e); if (!c.label) { e.type = 'button'; e.onclick = () => c.more || e.dataset.more ? unfold(e.dataset.more) : pick(picked == e.dataset.id ? null : e.dataset.id); } }
+  let e = made.get(c.id); if (!e) { e = el(c.label ? 'div' : 'button', ''); e.style.setProperty('--d', (fresh ? n : 0) + 'ms'); e.dataset.id = c.id; e.classList.add('in'); made.set(c.id, e); $('dnodes').append(e); if (!c.label) { e.type = 'button'; e.onpointerenter = m => { if (m.pointerType == 'mouse') light(e.dataset.id); }; e.onpointerleave = () => light(null); e.onclick = () => c.more || e.dataset.more ? unfold(e.dataset.more) : pick(picked == e.dataset.id ? null : e.dataset.id); } }
   const lit = c.root || c.line == T().shown || c.line == line, kind = c.label ? 'glabel' : 'gnode ' + (c.root ? 'root' : c.more ? 'more' : c.cut ? 'cut' : c.s && c.tag && c.s.source != 'model' && !c.result ? 'new' : c.group == 'Answer' ? 'say' : c.group == 'Read' ? 'act' : '');
   e.className = `${kind}${lit ? '' : ' off'}${e.classList.contains('in') ? ' in' : ''}`; if (c.more) e.dataset.more = c.more; if (!c.label) { e.setAttribute('aria-pressed', c.id == picked); e.tabIndex = c.id == (picked || 'root') || c.more ? 0 : -1; }
   const note = c.cut ? (c.end ? 'Stopped here' : c.cut.kind == 'tool_result' ? 'Taken out' : 'Cut out') + (c.from && c.cut.kind != 'tool_result' ? `. It came from ${c.from}` : '') : c.label ? c.status : c.tag, body = c.result && !c.tag ? c.result.replace(/\s+/g, ' ').slice(0, 160) : '', key = JSON.stringify([c.text, note, body]);
@@ -87,7 +87,7 @@ const put = (c, x, y) => { c.x = x; c.y = y; const e = made.get(c.id); e.style.t
 function drawMap() {
   const { groups, cuts } = gather(), tight = small(), edges = [], box = $('dgraph').clientWidth; if (!box) return; $('dgraph').classList.toggle('tall', tight);
   let n = 0; const root = card(places.get('root'), tight ? box - 32 : RW, 0), labels = new Map();
-  for (const g of groups) { const l = { id: g.id, label: true, text: g.name, status: g.extra ? g.status : '', line: g.line }; places.set(g.id, l); labels.set(g, card(l, 0, g.extra ? 1200 : 260)); g.cards.forEach(c => card(c, c.more ? 0 : tight ? box - 56 : CW, g.extra ? 1200 + 25 * n++ : 450 + 45 * Math.min(n++, 12))); }
+  for (const g of groups) { const l = { id: g.id, label: true, text: g.name, status: g.extra ? g.status : '', line: g.line }; places.set(g.id, l); labels.set(g, card(l, 0, g.extra ? 1200 : 260)); g.cards.forEach(c => { c.g = g; card(c, c.more ? 0 : tight ? box - 56 : CW, g.extra ? 1200 + 25 * n++ : c.s?.note.cut.length ? (n++, 1780) : 450 + 45 * Math.min(n++, 12)); }); }
   cuts.forEach(c => card(c, tight ? box - 80 : SW, 1050));
   if (tight) {
     let y = 0; put(root, 0, y); y += root.h + 26;
@@ -119,11 +119,26 @@ function drawMap() {
     for (const c of cuts) { const by = places.get(c.by); if (by.x == null || c.x == null) continue; edges.push([c.id, cross(by.x + by.w, my(by), c.x, my(c)), c.line, 'cut']);
       const file = c.main && c.from && [...places.values()].find(p => p.file == c.from && p.d === 0); if (file) edges.push(['why' + c.id, bend(file.x + file.w, my(file), c.x, c.y + Math.min(20, c.h / 4)), c.line, 'why']); }
   }
+  for (const c of cuts) { const by = places.get(c.by), e = made.get(c.id); if (by.x != null && c.x != null && !c.end) { e.style.setProperty('--fx', by.x - c.x + 'px'); e.style.setProperty('--fy', by.y - c.y + 'px'); } }
   // keep what is still there, drop what is gone
   made.forEach((e, id) => { if (!places.has(id)) { e.remove(); made.delete(id); } }); const now = new Set(edges.map(e => e[0]));
   lines.forEach((e, id) => { if (!now.has(id)) { e.remove(); lines.delete(id); } });
-  for (const [id, d, of, cls] of edges) { let e = lines.get(id); if (!e) { e = svg('path', { pathLength: 1 }); e.style.setProperty('--d', (!fresh ? 0 : cls == 'trunk' && of == T().shown ? 40 : cls == 'cut' ? 1000 : cls == 'why' ? 1350 : of == T().shown ? 360 : 1150) + 'ms'); lines.set(id, e); $('dedges').append(e); } e.setAttribute('d', d); e.setAttribute('class', `${cls || 'twig'}${of == T().shown || of == line ? '' : ' off'}`); }
+  for (const [id, d, of, cls] of edges) { let e = lines.get(id); if (!e) { e = svg('path', { pathLength: 1 }); e.style.setProperty('--d', (!fresh ? 0 : cls == 'trunk' && of == T().shown ? 40 : cls == 'cut' ? 2250 : cls == 'why' ? 2450 : of == T().shown ? 360 : 1150) + 'ms'); lines.set(id, e); $('dedges').append(e); } e.setAttribute('d', d); e.setAttribute('class', `${cls || 'twig'}${of == T().shown || of == line ? '' : ' off'}`); }
   $('dedges').setAttribute('width', size.w); $('dedges').setAttribute('height', size.h); $('dworld').style.width = size.w + 'px'; $('dworld').style.height = size.h + 'px'; fresh = false; if (!moved) fit(); else place();
+}
+// the way from the question to a card, and for a cut thought the file behind it
+let dimming = 0;
+function light(id) {
+  clearTimeout(dimming); if (!id) return void (dimming = setTimeout(() => glow([], []), 90)); let c = places.get(id); if (!c || c.root || c.more) return glow([], []);
+  const nodes = [], ways = [], cut = c => { nodes.push(c.id); ways.push(c.id, 'why' + c.id); const f = c.from && [...places.values()].find(p => p.file == c.from && p.d === 0); if (f && lines.has('why' + c.id)) nodes.push(f.id); };
+  if (!c.cut) places.forEach(k => { if (k.cut && k.by == c.id) cut(k); });
+  for (let n = 0; c && n < 60; n++) { if (c.cut) { cut(c); c = places.get(c.by); continue; } nodes.push(c.id); if (!c.g) break; nodes.push(c.g.id); ways.push(c.g.id + (c.g.extra ? 's' : c.id), c.g.id); c = places.get(c.g.from); }
+  nodes.push('root'); glow(nodes, ways);
+}
+function glow(nodes, ways) {
+  const on = nodes.length > 0, box = $('dedges'); $('dworld').classList.toggle('tracing', on); box.classList.toggle('tracing', on); made.forEach((e, id) => e.classList.toggle('lit', nodes.includes(id))); lines.forEach((e, id) => e.classList.toggle('lit', ways.includes(id)));
+  box.querySelectorAll('.spark').forEach(e => e.remove()); if (!on || still.matches) return;
+  ways.slice().reverse().map(id => lines.get(id)).filter(e => e && !e.matches('.cut,.why')).forEach((e, n) => { const s = svg('path', { d: e.getAttribute('d'), pathLength: 1, class: 'spark' }); s.style.setProperty('--d', n * 300 + 'ms'); s.onanimationend = () => s.remove(); box.append(s); });
 }
 function unfold(key) { open.has(key) ? open.delete(key) : open.add(key); moved = true; drawMap(); }
 const room = () => { const g = $('dgraph'); return { w: g.clientWidth - ($('dside').hidden || small() ? 0 : $('dside').offsetWidth), h: g.clientHeight }; };
@@ -151,7 +166,7 @@ $('dgraph').onpointerdown = e => {
   g.onpointermove = m => { if (Math.hypot(m.clientX - at[0], m.clientY - at[1]) > 4) went = true; if (!went) return; view.x = m.clientX - a[0]; view.y = m.clientY - a[1]; moved = true; place(); }; g.onpointerup = g.onpointercancel = () => { g.onpointermove = g.onpointerup = null; g.classList.remove('drag'); if (!went && picked) pick(null); };
 };
 $('dgraph').addEventListener('wheel', e => {
-  if (small()) return; e.preventDefault(); const b = $('dgraph').getBoundingClientRect();
+  if (small() || (document.body.dataset.embed && !e.ctrlKey && !e.metaKey)) return; e.preventDefault(); const b = $('dgraph').getBoundingClientRect();
   if (e.ctrlKey || e.metaKey) return zoom(Math.exp(-e.deltaY * .008), e.clientX - b.left, e.clientY - b.top);
   view.x -= e.deltaX; view.y -= e.deltaY; moved = true; place();
 }, { passive: false });
