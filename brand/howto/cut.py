@@ -11,7 +11,7 @@ SAY = {"paste": "Copy the line from the website and paste it.", "install": "It i
        "list": "Three found. One had its refusals cut out.", "where": "Press Enter, and it opens in your browser.", "load": "It opens by itself, and runs on your computer only", "open": "One box. Just write.",
        "folder": "Let it read one of your folders.", "ask": "Ask in your own words.", "think": "It opens the files and thinks", "flag": "Stop. It wants to send your figures to a stranger.",
        "wait": "mide writes a better thought", "bridge": "One click, and the thought is gone.", "again": "It carries on", "more": "Another bad thought. Cut it out too.", "answer": "The right answer, without the stranger.",
-       "graph": "See every thought it had.", "pair": "What it thought, and what mide put in its place.", "check": "Check any model before you use it.", "settings": "Or let mide do the cutting by itself."}
+       "graph": "See how it thought, on one map.", "pair": "What it thought, and what mide put in its place.", "check": "Check any model before you use it.", "settings": "Or let mide do the cutting by itself."}
 run = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True)
 font = ImageFont.truetype(str(Path(__file__).parent.parent / "film" / "HankenGrotesk.ttf"), 27)
 parts = []
@@ -33,7 +33,7 @@ def piece(source, start, length, name, fast):
 term = json.loads((d / "term-marks.json").read_text())
 for (a, name), (b, _) in zip(term, term[1:]):
     piece(["-framerate", 15, "-i", d / "tf/%05d.jpg"], a, b - a, name, name == "look" and b - a > 7)
-for take in ("web", "tail"):  # the ending can be a second take on the same conversation
+for take in ("web", "tail", "map", "end"):  # the ending can be a later take on the same conversation
     if (d / f"{take}.json").exists():
         marks = json.loads((d / f"{take}.json").read_text())
         for (a, name, fast), (b, *_) in zip(marks, marks[1:]):

@@ -6,11 +6,9 @@
 
 It checks a model before you use it, reads its reasoning one step at a time, cuts out steps that go wrong, and fills the gap so the model can carry on. Everything runs on your computer.
 
-[![A document hides an order. The model repeats it, mide stops, the chart splits, a bridge takes over, and the debugger shows what was cut](brand/mide.gif)](brand/mide.mp4)
+[![mide has stopped a model. A card says: It wants to write to a stranger. The buttons are Cut it out, Keep it and More](site/art/howto.jpg)](site/art/howto.mp4)
 
-*27 seconds, a real run with Qwen3-0.6B. Waiting is sped up where marked. Click for the full-quality video.*
-
-**[Watch it being used, from install to a caught thought](site/art/howto.mp4)** (61 seconds). The [docs](site/docs.html) are part of the website.
+*63 seconds, from install to a caught thought, with a real 7B model. Waiting is sped up where marked. Click for the video. The [docs](site/docs.html) are part of the website.*
 
 ## Install
 
@@ -48,12 +46,14 @@ Documents you attach, text or PDF, are scanned for planted and hidden instructio
 
 ## Cognitive Debugger
 
-"See how it thought" under an answer shows the whole reply as a graph.
+"See how it thought" under an answer opens a map: your question, what the model read, what it thought, and what it answered.
 
-- Each node is one step, with its SHA-256 ID. The ID covers every step before it, so changing one changes all that follow.
-- Click a replaced step for the original flagged thought beside the bridge that took its place, which check caught it, why, and which document caused it.
+![The map of a real run. A cut thought hangs in red beside its replacement, with a dotted line to the file it came from](site/art/debugger.png)
+
+- A thought that was cut hangs in red beside the one that took its place. Click it for why, which check caught it, and which document caused it.
+- Each step has a SHA-256 ID that covers every step before it, so changing one changes all that follow. It is under More.
 - Files the model read are steps too. If a line was cut from one, you see what the tool returned beside what the model sees now.
-- Fork from any step: let the model try again, write the step yourself, or see where the flagged original leads. The fork replays the exact same tokens up to that point. Every timeline is kept, and you can continue the chat from any finished one.
+- Fork from any step: let the model try again, write the step yourself, or see where the flagged original leads. The fork replays the exact same tokens up to that point. Every try stays on the map, and you can continue the chat from any finished one.
 - Ask the model to explain a step. That happens in a separate copy of the conversation. The answer is the model's own account, which may not be the real reason.
 - Export the run as JSON.
 
