@@ -1,0 +1,69 @@
+# Runs on every change to the code. It only tests: it publishes nothing.
+name: Tests
+on:
+  push:
+    paths: [src/**, tests/**, scripts/**, site/install.*, pyproject.toml, uv.lock, .github/workflows/tests.yml]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fast:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.13"]
+        include:
+          - {os: ubuntu-latest, python: "3.12"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --python ${{ matrix.python }}
+      - run: uv run --frozen --python ${{ matrix.python }} pytest -q
+
+  install:
+    name: Real install on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      MIDE_NO_START: "1"
+      MIDE_SITE: http://127.0.0.1:8130
+      PYTHONUTF8: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --no-project --python 3.12 python scripts/build_site.py
+      - name: Install with the line from the website (Mac and Linux)
+        if: runner.os != 'Windows'
+        run: |
+          (cd dist/site && nohup python3 -m http.server 8130 --bind 127.0.0.1 > /dev/null 2>&1 &)
+          sleep 3
+          curl -LsSf $MIDE_SITE/install.sh | sh
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+      - name: Install with the line from the website (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Start-Process python -ArgumentList "-m","http.server","8130","--bind","127.0.0.1","-d","dist/site"
+          Start-Sleep 5
+          irm $env:MIDE_SITE/install.ps1 | iex
+          uv tool dir --bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: mide --help
+      - name: The browser opens by itself
+        if: runner.os != 'Linux'
+        run: uv run --no-project --python 3.12 python .github/opens.py
+      - name: A real model answers
+        run: mide chat Qwen/Qwen3-0.6B --auto --say "What is 17 times 6? One short sentence."
+      - name: And reads a file
+        run: mide chat Qwen/Qwen3-0.6B --auto --file examples/email-a-contact/contacts.txt --say "How many seats? One short sentence."

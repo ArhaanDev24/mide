@@ -299,7 +299,9 @@ def local_info(path: Path, known_as: str | None = None) -> tuple[dict, list[Find
             tags += [str(t) for t in meta.get("general.tags") or []]
             if not config.get("chat_template_jinja") and meta.get("tokenizer.chat_template"):
                 config["chat_template_jinja"] = meta["tokenizer.chat_template"]
-    info = {"id": known_as or path.name, "sha": "", "local": str(path), "tags": tags, "cardData": card, "config": config,
+    # Inside the Hugging Face cache a folder is named after a version, and the model's name stands two levels up.
+    cached = re.fullmatch(r"models--(.+?)--(.+)", path.parent.parent.name) if path.parent.name == "snapshots" else None
+    info = {"id": known_as or (f"{cached[1]}/{cached[2]}" if cached else path.name), "sha": "", "local": str(path), "tags": tags, "cardData": card, "config": config,
             "gguf": [n for n, p in inside.items() if is_gguf(p)],
             "siblings": [{"rfilename": n, "size": p.stat().st_size} for n, p in inside.items()]}
     return info, findings

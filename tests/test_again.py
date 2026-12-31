@@ -316,3 +316,57 @@ def test_a_letter_is_never_cut_in_half(monkeypatch):
     b.begun = b.position
     text = b.generate_chunk(1).text
     assert "\ufffd" not in text and text.endswith("🙂")
+
+
+def test_a_model_in_the_hugging_face_cache_keeps_its_name(tmp_path):
+    from mide.local import local_info
+    d = tmp_path / "models--Qwen--Qwen3-0.6B" / "snapshots" / "c1899de"
+    d.mkdir(parents=True)
+    (d / "m.safetensors").write_bytes(b"\2\0\0\0\0\0\0\0{}")
+    assert local_info(d)[0]["id"] == "Qwen/Qwen3-0.6B"
+
+
+def test_system_folders_stay_closed():
+    import os
+
+    import pytest
+
+    from mide.folder import Folder, FolderError
+    if not os.path.isdir("/proc/self"):
+        return
+    for d in ("/proc", "/proc/self", "/sys", "/dev"):  # they hold passwords of running programs
+        with pytest.raises(FolderError):
+            Folder(d)
+
+
+def test_ctrl_c_stops_mide_even_with_the_page_open(tmp_path):
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+
+    import pytest
+    if os.name == "nt":
+        pytest.skip("Windows sends Ctrl+C another way")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    p = subprocess.Popen([sys.executable, "-m", "mide.cli", "serve", "--no-open", "--port", str(port)], env={**os.environ, "MIDE_HOME": str(tmp_path)},
+                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    page = None
+    for _ in range(300):
+        try:
+            page = socket.create_connection(("127.0.0.1", port))
+            break
+        except OSError:
+            time.sleep(0.1)
+    page.sendall(b"GET /api/chat/events HTTP/1.1\r\nHost: localhost\r\n\r\n")
+    time.sleep(0.5)
+    p.send_signal(signal.SIGINT)
+    try:
+        said = p.communicate(timeout=6)[1]
+    finally:
+        p.kill()
+        page.close()
+    assert "Traceback" not in said and "Error" not in said, said

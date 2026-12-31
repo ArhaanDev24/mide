@@ -42,6 +42,8 @@ class Folder:
         home = Path.home().resolve()
         if self.root == home or self.root in home.parents or self.root == Path(self.root.anchor):
             raise FolderError("That folder holds everything you have. Pick a smaller one.")
+        if self.root.as_posix().split("/")[1:2] in (["proc"], ["sys"], ["dev"]):
+            raise FolderError("That is part of the system, not a folder with documents.")
         if any(p.startswith(".") for p in self.root.relative_to(self.root.anchor).parts):
             raise FolderError("That is a hidden folder. Those often hold keys and settings.")
         self.receive = receive or (lambda name, text: text)

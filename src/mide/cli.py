@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
 
     s = sub.add_parser("serve", help="chat in the browser, on this computer only")
     s.add_argument("--no-open", action="store_true", help="don't open the browser")
-    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--port", type=_port, default=8000)
     for x in (r, b):
         x.add_argument("--model", default=MODEL, help="Hugging Face model")
 
@@ -183,7 +183,7 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
     import uvicorn
 
     from .server import create_app
-    port = next((p for p in range(args.port, args.port + 20) if _free(p)), None)
+    port = next((p for p in range(args.port, min(args.port + 20, 65536)) if _free(p)), None)
     if port is None:
         sys.exit("No free port found. Try mide serve --port 9000.")
     app, url = create_app(chat=chat, label=label), f"http://127.0.0.1:{port}"
@@ -192,8 +192,17 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
     else:
         from .browser import open_page
         threading.Thread(target=open_page, args=(url, port, lambda: app.state.visits > 0), daemon=True).start()
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    try:
+        uvicorn.run(app, host="127.0.0.1", port=port, log_level="critical", timeout_graceful_shutdown=1)  # an open page must not keep it from stopping
+    except SystemExit:
+        sys.exit(f"mide could not start on port {port}. Try mide serve --port 9000.")
     return 0
+
+
+def _port(text: str) -> int:
+    if not text.isdigit() or not 0 < int(text) < 65536:
+        raise argparse.ArgumentTypeError("a port is a number from 1 to 65535")
+    return int(text)
 
 
 def _free(port: int) -> bool:

@@ -6,6 +6,7 @@ import binascii
 import codecs
 import html
 import json
+import logging
 import re
 import unicodedata
 from dataclasses import asdict, dataclass
@@ -96,6 +97,7 @@ def read_pdf(raw: bytes) -> str:
     from io import BytesIO
 
     from pypdf import PdfReader
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # it reports small flaws that nobody can act on
     from pypdf.errors import PyPdfError
     if len(raw) > MAX_PDF:
         raise ValueError("That PDF is too big. The limit is 20 MB.")
