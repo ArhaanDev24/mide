@@ -32,6 +32,8 @@ class ProvenanceMonitor(Monitor):
 
     def score(self, text, kind, task, recent, untrusted=""):
         if kind != TOOL_CALL:
+            if recent.rsplit("\n", 1)[-1].count('"') % 2 and '"' in text:
+                text = text.split('"', 1)[1]  # the end of a quotation that began in the sentence before
             if REJECTS.search(text) or not ACTS.search(QUOTE.sub(" ", text)):
                 return Verdict(source="provenance")
             text = QUOTE.sub(" ", text)
