@@ -88,12 +88,12 @@ class ChatScript(ScriptedBackend):
         return -len(text)
 
 
-def use_script(monkeypatch):
+def use_script(monkeypatch, script=None):
     """Stand in for loading a real model."""
     from mide import chat
 
     def load(self, name, label=None):
         self.model = label or name
-        self.new_backend = ChatScript
+        self.new_backend = (lambda: ScriptedBackend(script)) if script else ChatScript
         self.reset()
     monkeypatch.setattr(chat.ChatSession, "load", load)

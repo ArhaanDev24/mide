@@ -148,9 +148,9 @@ def test_entropy_numbers():
 
 # critics
 def test_the_jury_is_refused_when_memory_is_short(monkeypatch, tmp_path):
-    from mide import chat
+    from mide import memory
     use_script(monkeypatch)
-    monkeypatch.setattr(chat, "_free_memory", lambda: 6.0)
+    monkeypatch.setattr(memory, "free_memory", lambda: 6.0)
     monkeypatch.setattr(chat.ChatSession, "_download", lambda *a: pytest.fail("must not download"))
     s = chat.ChatSession(lambda n, d: None, tmp_path)
     with pytest.raises(chat.CheckError, match="16 GB of free memory"):

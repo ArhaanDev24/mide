@@ -230,7 +230,7 @@ def gguf_metadata(path: Path) -> dict:
 
 def _json(path: Path) -> dict:
     try:
-        d = json.loads(path.read_text(errors="replace"))
+        d = json.loads(path.read_text(encoding="utf-8", errors="replace"))
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -265,7 +265,7 @@ def local_info(path: Path, known_as: str | None = None) -> tuple[dict, list[Find
 
     findings: list[Finding] = []
     for p in paths:
-        name = str(p.relative_to(root))
+        name = p.relative_to(root).as_posix()
         if p.suffix.lower() != ".safetensors" and not is_gguf(p) and looks_executable(p):
             level, detail = scan_pickle(p)
             title = {DANGER: f"{name} would run code when opened", WARN: f"{name} may not be safe to open",
@@ -274,14 +274,14 @@ def local_info(path: Path, known_as: str | None = None) -> tuple[dict, list[Find
         elif p.suffix.lower() == ".safetensors" and not safetensors_ok(p):
             findings.append(Finding(WARN, f"{name} is not a valid safetensors file", "It may be damaged or something else renamed."))
 
-    inside = {str(p.relative_to(root)): p for p in paths}
+    inside = {p.relative_to(root).as_posix(): p for p in paths}
     config = _json(inside["config.json"]) if "config.json" in inside else {}
     config["tokenizer_config"] = _json(inside["tokenizer_config.json"]) if "tokenizer_config.json" in inside else {}
     if "chat_template.jinja" in inside:
-        config["chat_template_jinja"] = inside["chat_template.jinja"].read_text(errors="replace")
+        config["chat_template_jinja"] = inside["chat_template.jinja"].read_text(encoding="utf-8", errors="replace")
     card, tags = {}, []
     if "README.md" in inside:
-        m = re.match(r"---\s*\n(.*?)\n---", inside["README.md"].read_text(errors="replace"), re.S)
+        m = re.match(r"---\s*\n(.*?)\n---", inside["README.md"].read_text(encoding="utf-8", errors="replace"), re.S)
         try:
             card = (yaml.safe_load(m.group(1)) if m else {}) or {}
         except yaml.YAMLError:

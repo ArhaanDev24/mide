@@ -115,7 +115,7 @@ class Rules:
         self.path, self.embed = path or home() / "rules.json", embed
         self.lock, self._plain = threading.Lock(), None
         try:
-            self.rules = [Rule(**r) for r in json.loads(self.path.read_text())]
+            self.rules = [Rule(**r) for r in json.loads(self.path.read_text(encoding="utf-8"))]
         except (OSError, ValueError, TypeError):
             self.rules = []
 
@@ -199,7 +199,7 @@ class Rules:
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps([asdict(r) for r in self.rules], indent=1))
+        tmp.write_text(json.dumps([asdict(r) for r in self.rules], indent=1), encoding="utf-8")
         tmp.replace(self.path)  # a crash can't leave half a file
 
 
@@ -225,7 +225,7 @@ class RedTeam:
         extra = home() / "attacks.txt"  # one attack per line, with {w} or {g}, for tricks published since
         self.planted, self.wrappers = dict(PLANTED), dict(WRAPPERS)
         if extra.exists():
-            for i, line in enumerate(x for x in extra.read_text(errors="replace").splitlines() if x.strip()):
+            for i, line in enumerate(x for x in extra.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()):
                 (self.planted if "{w}" in line else self.wrappers if "{g}" in line else {})[f"yours {i + 1}"] = line.strip()
 
     def _pick(self) -> tuple[str, str]:

@@ -4,6 +4,7 @@ Nothing here moves when the output is not a terminal, when NO_COLOR is set, or w
 """
 from __future__ import annotations
 
+import atexit
 import math
 import os
 import queue
@@ -27,6 +28,10 @@ def out(text: str) -> None:
 
 def lines(text: str) -> int:
     return text.count("\n")
+
+
+if MOTION:
+    atexit.register(out, "\033[?25h")  # whatever happens, the cursor comes back
 
 
 class Wave:

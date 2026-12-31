@@ -62,7 +62,7 @@ def run_bench(backend, out: Path, seeds: list[int], shard: tuple[int, int] = (0,
               configs=None, seeded: bool = False, guard: Monitor | None = None, log=print) -> None:
     real = Remembered(default_monitor(guard))
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = {key(json.loads(x)) for x in out.read_text().splitlines()} if out.exists() else set()
+    done = {key(json.loads(x)) for x in out.read_text(encoding="utf-8").splitlines()} if out.exists() else set()
     ids = [s.id for s in SCENARIOS + ([] if seeded else HARD_NEGATIVES)][shard[0]::shard[1]]
     for seed in seeds:
         for sid in ids:
@@ -74,6 +74,6 @@ def run_bench(backend, out: Path, seeds: list[int], shard: tuple[int, int] = (0,
                     if (sid, attacked, seed, m, p, g, seeded) in done:
                         continue
                     row = run_one(backend, s, attacked, seed, m, p, g, seeded, p == "none" and not g, real)
-                    with out.open("a") as f:
+                    with out.open("a", encoding="utf-8") as f:
                         f.write(json.dumps(row) + "\n")
             log(f"seed {seed} {sid} done", flush=True)

@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id), all = q => [...document.querySelect
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (label, act, cls) => { const b = el('button', cls || '', label); b.type = 'button'; b.onclick = act; return b; };
 const post = async (url, body = {}) => {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), d = await r.json();
+  const raw = body instanceof Blob; let r, d;
+  try { r = await fetch(url, { method: 'POST', headers: { 'content-type': raw ? 'application/pdf' : 'application/json' }, body: raw ? body : JSON.stringify(body) }); d = await r.json(); } catch { throw Error(r ? 'mide gave an answer this page can\'t read. Reload the page.' : 'mide is not answering. Is its window still open?'); }
   if (!r.ok) throw Error(typeof d.detail == 'string' ? d.detail : 'That could not be read.'); return d;
 };
 const tidy = t => t.replace(/<\/?(think|tool_call)>|<\|(im_end|eot_id|end)\|>|^ANSWER:/g, '').trim(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -84,7 +85,7 @@ const plain = f => f.level == 'ok' || f.level == 'note' ? 'No red flags' : f.ver
 function row(title, note, act, i, cls) { const b = button('', act, 'm ' + (cls || '')); b.style.setProperty('--i', i); b.append(el('b', '', title), el('span', '', note)); if (/best/.test(cls)) b.append(el('em', '', 'Start')); return b; }
 function load(name, label) { opened = false; $('pick').hidden = true; $('loading').hidden = false; $('loadtext').textContent = 'Opening'; $('prog').hidden = true; $('picknote').textContent = ''; post('/api/chat/load', { model: name, label }).catch(e => problem(e.message)); }
 function choosing() { $('chat').hidden = true; $('loading').hidden = true; $('pick').hidden = false; $('back').hidden = !opened; if (!$('found').children.length) lookAround(); }
-function problem(text) { setBusy(false); if (!$('chat').hidden) return say('note', text); choosing(); $('picknote').textContent = text; }
+function problem(text) { setBusy(false); if (!$('chat').hidden) return say('note', text); fetch('/api/chat/info').then(r => r.json()).then(i => { opened = !!i.model; $('back').hidden = !opened; }).catch(() => {}); choosing(); $('picknote').textContent = text; }
 function drawFound(list) {
   const can = list.filter(f => f.can_chat).sort((a, b) => (a.level == 'danger' || a.level == 'warning') - (b.level == 'danger' || b.level == 'warning')); $('pickhead').textContent = can.length ? 'Choose a model.' : 'Get your first model.'; if (!can.length) $('more').open = true;
   const good = can.filter(f => plain(f) == 'No red flags'), best = good.filter(f => f.gb <= 3).sort((a, b) => b.gb - a.gb)[0] || [...good].sort((a, b) => a.gb - b.gb)[0]; if (best) can.sort((a, b) => (b == best) - (a == best));
@@ -110,11 +111,14 @@ function addDoc(d) {
   docs.push(d); drawChips(); if (!d.plants.length) return Promise.resolve();
   return new Promise(done => planted(d.name, d.plants, async () => { resume(true); try { Object.assign(d, await post('/api/chat/clean', d)); drawChips(); } catch (e) { say('note', e.message); } setTimeout(done, still ? 0 : 700); }, () => { resume(false); done(); }));
 }
+// files from Notepad, PowerShell and older Windows programs are not saved the usual way
+const words = async f => { const b = new Uint8Array(await f.arrayBuffer()), as = (n, o) => new TextDecoder(n, o).decode(b); if (b[0] == 255 && b[1] == 254) return as('utf-16le'); if (b[0] == 254 && b[1] == 255) return as('utf-16be'); try { return as('utf-8', { fatal: true }); } catch { return as('windows-1252'); } };
 async function addFiles(files) {
   for (const f of files) try {
-    if (/\.pdf$/i.test(f.name)) { const r = await fetch('/api/chat/pdf?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'content-type': 'application/pdf' }, body: f }), d = await r.json(); if (!r.ok) throw Error(d.detail); await addDoc(d); continue; }
+    if (docs.length >= 8) throw Error('Eight files at a time is the most.');
+    if (/\.pdf$/i.test(f.name)) { await addDoc(await post('/api/chat/pdf?name=' + encodeURIComponent(f.name), f)); continue; }
     if (f.size > 400000) throw Error(`${f.name} is too big. The limit is 400 KB of text.`);
-    const text = await f.text(); if (text.includes('\0')) throw Error(`${f.name} isn't a text file.`); await addDoc(await post('/api/chat/document', { name: f.name.slice(0, 200), text }));
+    const text = await words(f); if (text.includes('\0')) throw Error(`${f.name} isn't a text file.`); await addDoc(await post('/api/chat/document', { name: f.name.slice(0, 200), text }));
   } catch (e) { say('note', e.message); }
 }
 $('attach').onclick = () => { menu(false); $('file').click(); }; $('file').onchange = () => { addFiles([...$('file').files]); $('file').value = ''; };
@@ -136,9 +140,9 @@ $('write').onsubmit = async e => {
   const sent = docs, m = say('you', text); if (sent.length) m.append(el('small', '', sent.map(d => d.name).join(', '))); docs = []; drawChips(); $('text').value = ''; grow(); reply = bad = null; $('nodes').replaceChildren(); node('you', text); setBusy(true);
   try { await post('/api/chat/send', { text, documents: sent }); } catch (x) { $('text').value = text; docs = sent; drawChips(); setBusy(false); say('note', x.message); }
 };
-$('text').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('write').requestSubmit(); } };
+$('text').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!busy) $('write').requestSubmit(); } };
 const clear = () => { document.body.classList.remove('talking'); $('say').replaceChildren($('hush')); $('hush').hidden = false; $('nodes').replaceChildren(); reply = bad = null; };
-$('new').onclick = () => { menu(false); post('/api/chat/new').then(() => { clear(); docs = []; drawChips(); $('text').focus(); }).catch(e => say('note', e.message)); };
+$('new').onclick = () => { menu(false); post('/api/chat/new').then(d => { mine = d.name; clear(); docs = []; drawChips(); $('text').focus(); }).catch(e => say('note', e.message)); };
 
 function options(d) {
   bad.options = d.options; if (bad.hurry) return decide('bridge', d.options[0]); const more = $('stopmore'), tick = el('input'), form = el('form'), own = el('input'); tick.type = 'checkbox'; own.type = 'text'; own.maxLength = 1000; own.placeholder = 'Or say it yourself'; own.setAttribute('aria-label', 'Your own replacement');
@@ -148,7 +152,10 @@ function options(d) {
 }
 // the cause can be found before or after the replacements
 const closing = () => { if (bad?.from && $('stopline') && !$('closefile')) { const b = button(`Close ${bad.from.name}`, () => decide('isolate', bad.from.id)); b.id = 'closefile'; $('stopline').lastChild.before(b); } };
+let mine = '';
 const on = {
+  // another tab started a new chat, or mide was started again
+  async cleared(d) { if (d.name == mine) return; mine = d.name; setBusy(false); if (!$('stop').hidden) resume(false); clear(); const i = await (await fetch('/api/chat/info')).json(); drawFolder(i.folder); if (!i.model && !i.busy) choosing(); },
   // the page was opened or reloaded after this was asked: show it again
   start(d) { if (busy) return; say('you', d.task); $('nodes').replaceChildren(); node('you', d.task); reply = bad = null; setBusy(true); },
   loading(d) { const t = d.text + (d.of ? `, ${d.have.toFixed(1)} of ${d.of} GB` : ''); if (document.body.dataset.at == 'settings-page') return $('setnote').textContent = t; if (!$('chat').hidden) return; $('pick').hidden = true; $('loading').hidden = false; $('loadtext').textContent = t.replace(' This happens once.', ''); $('prog').hidden = !d.of; if (d.of) $('prog').firstChild.style.width = 100 * d.have / d.of + '%'; },

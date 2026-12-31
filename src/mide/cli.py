@@ -86,7 +86,17 @@ def main(argv: list[str] | None = None) -> int:
     if not args.cmd:
         from .terminal import start
         return start(lambda path, name: cmd_serve(p.parse_args(["serve"]), path, name))
-    return globals()[f"cmd_{args.cmd}"](args)
+    try:
+        return globals()[f"cmd_{args.cmd}"](args)
+    except KeyboardInterrupt:
+        print("\nStopped.", file=sys.stderr)
+        return 130
+    except Exception as e:
+        if os.environ.get("MIDE_DEBUG"):
+            raise
+        from .words import plainly
+        print(plainly(e), file=sys.stderr)
+        return 3 if args.cmd == "check" else 1
 
 
 def cmd_check(args) -> int:
@@ -165,7 +175,7 @@ def cmd_report(args) -> int:
     summary = summarise(load(args.rows))
     print(markdown(summary))
     if args.json:
-        args.json.write_text(json.dumps(summary, indent=1))
+        args.json.write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return 0
 
 

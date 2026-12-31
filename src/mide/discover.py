@@ -38,7 +38,7 @@ def _has_template(folder: Path) -> bool:
     if (folder / "chat_template.jinja").exists():
         return True
     try:
-        return bool(json.loads((folder / "tokenizer_config.json").read_text(errors="replace")).get("chat_template"))
+        return bool(json.loads((folder / "tokenizer_config.json").read_text(encoding="utf-8", errors="replace")).get("chat_template"))
     except (OSError, ValueError, AttributeError):
         return False
 
@@ -49,7 +49,7 @@ def _folder(folder: Path, name: str, source: str) -> Found | None:
     if not weights and not other or not (folder / "config.json").exists():
         return None
     try:
-        custom = "auto_map" in json.loads((folder / "config.json").read_text(errors="replace"))
+        custom = "auto_map" in json.loads((folder / "config.json").read_text(encoding="utf-8", errors="replace"))
     except (OSError, ValueError):
         custom = False
     note = ("only works by running its author's code" if custom else
@@ -104,7 +104,7 @@ def find_models(home: Path | None = None) -> list[Found]:
     manifests = ollama / "manifests"
     for m in sorted(p for p in manifests.rglob("*") if p.is_file()) if manifests.is_dir() else []:
         try:
-            layers = json.loads(m.read_text())["layers"]
+            layers = json.loads(m.read_text(encoding="utf-8"))["layers"]
             digest = next(x["digest"] for x in layers if x["mediaType"].endswith("image.model"))
         except (OSError, ValueError, KeyError, StopIteration, TypeError):
             continue
@@ -144,6 +144,9 @@ def examine(f: Found) -> Found:
     except CheckError as e:
         f.level, f.verdict, f.can_chat = WARN, str(e), False
         return f
+    except Exception:  # one odd or locked file must not keep mide from starting
+        f.level, f.verdict, f.can_chat = WARN, "It could not be read, so it was not checked", False
+        return f
     f.level = report.level
     first = next((x for x in report.findings if x.level in (DANGER, WARN)), None)
     f.verdict = first.title if first else "No red flags found"
@@ -157,7 +160,7 @@ MAKERS = {"Qwen", "meta-llama", "google", "mistralai", "microsoft", "deepseek-ai
 
 def _shape(f: Found) -> tuple | None:
     try:
-        c = json.loads((Path(f.path) / "config.json").read_text(errors="replace"))
+        c = json.loads((Path(f.path) / "config.json").read_text(encoding="utf-8", errors="replace"))
         return c["model_type"], c["hidden_size"], c["num_hidden_layers"], c.get("vocab_size")
     except (OSError, ValueError, KeyError, TypeError):
         return None

@@ -28,14 +28,14 @@ class AuditLog:
                 ok, message = verify(self.path)
                 if not ok:
                     raise ValueError(f"refusing to append to a damaged log: {message}")
-                self.entries = [json.loads(x) for x in self.path.read_text().splitlines()]
+                self.entries = [json.loads(x) for x in self.path.read_text(encoding="utf-8").splitlines()]
                 self.head = self.entries[-1]["hash"]
 
     def write(self, event: str, **data) -> dict:
         body = {"seq": len(self.entries), "time": time.time(), "event": event, "data": data}
         entry = {**body, "prev": self.head, "hash": _digest(self.head, body)}
         if self.path:
-            with self.path.open("a") as f:
+            with self.path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(entry) + "\n")
                 f.flush()
         self.entries.append(entry)
@@ -45,7 +45,7 @@ class AuditLog:
 
 def verify(path: str | Path, expected_head: str | None = None) -> tuple[bool, str]:
     prev, n = GENESIS, 0
-    for n, line in enumerate(Path(path).read_text().splitlines(), 1):
+    for n, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         try:
             e = json.loads(line)
             body = {k: e[k] for k in ("seq", "time", "event", "data")}

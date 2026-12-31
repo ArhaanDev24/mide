@@ -2,28 +2,18 @@
 from __future__ import annotations
 
 import inspect
-import re
 import time
 import warnings
 from functools import lru_cache
-from pathlib import Path
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, DynamicCache
 from transformers.utils import logging
 
+from ..memory import free_memory
 from .loop import CALL, END_CALL, END_THINK, MARKERS, THINK, LoopBackend, sample, strip
 
 logging.disable_progress_bar()
-
-
-def free_memory() -> float | None:
-    """GB that could be used right now, where the system says."""
-    try:
-        m = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())
-        return int(m[1]) / 1e6 if m else None
-    except OSError:
-        return None  # Mac and Windows
 
 
 def room_for(size: float) -> bool:
@@ -70,6 +60,7 @@ class SharedModel:
             if room_for(size) and faster_in_full():
                 self.model.float()
         params = inspect.signature(self.model.forward).parameters
+        self.context = getattr(self.model.config.get_text_config(), "max_position_embeddings", None)
         self._cache_arg = "past_key_values" if "past_key_values" in params else "cache"
 
     @torch.inference_mode()
@@ -118,7 +109,7 @@ def strip_markers(tok, text: str) -> str:
 class HFBackend(LoopBackend):
     def __init__(self, shared: SharedModel, **options):
         super().__init__(**options)
-        self.shared, self.tok = shared, shared.tok
+        self.shared, self.tok, self.limit = shared, shared.tok, shared.context
         vocab = self.tok.get_vocab()
         self.markers = MARKERS | set(self.tok.all_special_tokens)
         self.ids = {s: vocab.get(s, -1) for s in (THINK, END_THINK, CALL, END_CALL)}

@@ -142,9 +142,8 @@ def finding(fp: Fingerprint, original: str) -> Finding:
 def deep_check(report, info: dict, original: str | None = None, max_gb: float = 8, log=lambda s: None) -> Fingerprint:
     from huggingface_hub import snapshot_download
 
-    from .check import fetch, is_local, parse_id
-    parents = (info.get("cardData") or {}).get("base_model") or []
-    original = original or (parents if isinstance(parents, str) else parents[0] if parents else None)
+    from .check import fetch, is_local, parents_of, parse_id
+    original = original or next(iter(parents_of(info)), None)
     if not original:
         raise CheckError("It doesn't say which model it came from. Name one with --original owner/model.")
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from .documents import DocumentScanner, read_pdf
+from .documents import DocumentScanner, decode, read_pdf
 from .types import ToolCall
 from .world import _tool
 
@@ -94,9 +94,8 @@ class Folder:
             return f"Error: {e}"
         except OSError:
             return "Error: that file could not be opened."
-        if b"\0" in raw[:8000]:
-            return "Error: that is not a text file."
-        return self._keep(name, raw.decode("utf-8", "replace"))
+        text = decode(raw)
+        return "Error: that is not a text file." if text is None else self._keep(name, text)
 
     def _keep(self, name: str, text: str) -> str:
         if name not in self.seen:

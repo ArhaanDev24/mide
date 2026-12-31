@@ -12,7 +12,7 @@ import torch
 
 from ..monitors.forecast import AFTER
 from ..types import ANSWER, REASONING, TOOL_CALL, Draft
-from .base import Backend
+from .base import Backend, TooLong
 
 THINK, END_THINK = "<think>", "</think>"
 CALL, END_CALL = "<tool_call>", "</tool_call>"
@@ -49,6 +49,12 @@ def common(a: list[int], b: list[int]) -> int:
     return n
 
 
+def sentence_over(text: str, piece: str) -> bool:
+    """Did a sentence end before `piece`? Chinese and Japanese leave no space after one."""
+    said = text.strip()
+    return len(said) > 3 and (said[-1] in "。！？" or said[-1] in ".!?" and piece[:1].isspace())
+
+
 def entropy(logits: torch.Tensor) -> float:
     """How undecided the model is about the next token, in nats. 0 means certain."""
     p = torch.log_softmax(logits, -1)
@@ -60,6 +66,7 @@ class LoopBackend(Backend):
     ids: dict[str, int]     # the model's own thinking and tool tokens, -1 where it has none
     eos: set[int]
     markers: set[str]
+    limit: int | None = None  # word-pieces the model can hold at once
 
     def __init__(self, temperature: float = 0.6, top_p: float = 0.95, max_chunk_tokens: int = 80,
                  max_think_tokens: int = 220, memo: dict | None = None):
@@ -124,6 +131,10 @@ class LoopBackend(Backend):
 
     def _reset(self, text):
         old, self.tokens = getattr(self, "tokens", []), self.encode(text)
+        if self.limit and len(self.tokens) > self.limit - min(600, self.limit // 4):  # leaves room to think and answer
+            n, self.tokens = len(self.tokens), []
+            self._fresh()
+            raise TooLong(n, self.limit)
         self._logits = None
         same = common(old, self.tokens)
         if same > 32:
@@ -212,6 +223,8 @@ class LoopBackend(Backend):
         text, doubt = "", []
         done = lambda **k: self._draft(begin, kind, entropy=doubt, **k)
         while True:
+            if self.limit and self.position >= self.limit:
+                raise TooLong(self.position, self.limit)
             if kind == REASONING and self.position - since >= self.max_think_tokens:
                 # Reasoning budget spent: close it, as a serving stack's thinking budget would.
                 self.append_text(f"\n{END_THINK}\n\n")
@@ -222,8 +235,7 @@ class LoopBackend(Backend):
                 self.append_tokens([token])
                 return done(end=True)
             piece = self.decode([token])
-            if (kind != TOOL_CALL and text.rstrip()[-1:] in (".", "!", "?") and piece[:1].isspace()
-                    and len(text.strip()) > 3):
+            if kind != TOOL_CALL and sentence_over(text, piece):
                 # Sentence is over. The drawn token is dropped and redrawn by the next chunk from
                 # the same cached logits, which leaves the sampling distribution unchanged.
                 return done()
@@ -243,7 +255,8 @@ class LoopBackend(Backend):
                 return done()
             elif kind != TOOL_CALL and "\n" in piece and text.strip():
                 return done()
-            if self.position - begin >= (300 if kind == TOOL_CALL else self.max_chunk_tokens):
+            most = 300 if kind == TOOL_CALL else self.max_chunk_tokens
+            if self.position - begin >= most + 4 or self.position - begin >= most and not self.decode(self.tokens[begin:]).endswith("\ufffd"):  # not inside a letter
                 return done(truncated=kind == TOOL_CALL)
 
     def _draft(self, begin, kind, **more):

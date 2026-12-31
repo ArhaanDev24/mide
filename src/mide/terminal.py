@@ -10,8 +10,9 @@ from pathlib import Path
 from . import __version__
 from .chat import MODELS, ChatSession
 from .check import CheckError, check, text_report
-from .documents import read_pdf
+from .documents import decode, read_pdf
 from .motion import COLOUR, Wave, Writer, dissolve, lines, out, unroll
+from .words import plainly
 
 if os.name == "nt":
     os.system("")  # turns on colour codes in older Windows consoles
@@ -206,6 +207,7 @@ class Terminal:
         try:
             self.session.harden(rounds)
         except KeyboardInterrupt:
+            self.wave.hide()
             self.session.hardening.clear()
         print("\n")
 
@@ -235,9 +237,9 @@ class Terminal:
         try:
             self.session.load(name, label)
             self.wave.hide()
-        except CheckError as e:
+        except Exception as e:
             self.wave.hide()
-            print(f"\n{e}")
+            print(f"\n{plainly(e)}")
             return False
         print(("\r\033[K" if COLOUR else "") + f"Ready: {label or name}\n")
         return True
@@ -272,8 +274,9 @@ class Terminal:
             if len(self.documents) < len(files):
                 return 1
             self.session.send(text, self.documents)
-        except CheckError as e:
-            print(e)
+        except Exception as e:
+            self.wave.hide()
+            print(plainly(e))
             return 1
         return 0
 
@@ -305,9 +308,10 @@ class Terminal:
             if not pdf and p.stat().st_size > 400_000:
                 raise CheckError("That file is too big. The limit is 400 KB of text.")
             raw = p.read_bytes()
-            if not pdf and b"\0" in raw[:4000]:
+            text = read_pdf(raw) if pdf else decode(raw)
+            if text is None:
                 raise CheckError("That isn't a text file.")
-            doc = self.session.read(p.name, read_pdf(raw) if pdf else raw.decode("utf-8", "replace"))
+            doc = self.session.read(p.name, text)
         except (OSError, CheckError, ValueError) as e:
             return print(f"Could not read it. {e}")
         if doc.plants:
@@ -369,11 +373,17 @@ class Terminal:
                     docs, self.documents = self.documents, []
                     self.session.send(text, docs)
             except KeyboardInterrupt:
+                self.wave.hide()
+                self.session.stopping.clear()
                 print("\nStopped. Type /quit to leave.")
             except EOFError:
                 return 0
             except CheckError as e:
+                self.wave.hide()
                 print(e)
+            except Exception as e:  # one bad reply must not end the conversation
+                self.wave.hide()
+                print(plainly(e))
 
 
 GOOD, BAD = "38;5;252", "38;5;203"  # bone, and red for danger only
@@ -409,7 +419,7 @@ def _show(found: list) -> list:
     pick = [f for f in found if f.can_chat]
     rest = [f for f in found if not f.can_chat]
     if pick:
-        print(bold(f"  {len(pick)} chat model{"" if len(pick) == 1 else "s"} found\n"))
+        print(bold(f"  {len(pick)} chat model{'' if len(pick) == 1 else 's'} found\n"))
     for i, f in enumerate(pick, 1):
         ok = f.level in ("ok", "note")
         unroll(f"  {i:>2}  {bold(f.name)}  " + dim(f"{f.gb:.1f} GB, {f.source}") + "\n      " + (style(GOOD, "✓ " + f.verdict) if ok else style(BAD, "✗ " + f.verdict)), 0.09)

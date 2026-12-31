@@ -21,6 +21,14 @@ def parse_tool_call(text: str) -> ToolCall | None:
         return None
 
 
+class TooLong(ValueError):
+    """More text than the model can hold at once."""
+
+    def __init__(self, tokens: int, limit: int):
+        super().__init__(f"That is too long for this model. It can hold about {limit * 3 // 4:,} words at once, and this is about {tokens * 3 // 4:,}. "
+                         "Try a shorter document, or start a new chat.")
+
+
 class Backend(ABC):
     """What an inference stack must expose. Positions are token offsets into the context."""
 

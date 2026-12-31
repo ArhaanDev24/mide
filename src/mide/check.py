@@ -1,6 +1,7 @@
 """Check a model before using it, on Hugging Face or on this computer. Never runs anything from it."""
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import urllib.error
@@ -71,12 +72,24 @@ def _get(path: str) -> bytes:
         if e.code in (401, 403, 404):
             raise CheckError("No public model with that name. It may be private, removed or misspelled.") from e
         raise CheckError(f"Hugging Face returned an error ({e.code}).") from e
-    except (urllib.error.URLError, TimeoutError) as e:
+    except (OSError, http.client.HTTPException) as e:  # no network, a timeout, or cut off halfway
         raise CheckError("Could not reach Hugging Face.") from e
 
 
 def fetch(model: str) -> dict:
-    return json.loads(_get(f"/api/models/{urllib.parse.quote(model)}?securityStatus=true&blobs=true"))
+    try:
+        info = json.loads(_get(f"/api/models/{urllib.parse.quote(model)}?securityStatus=true&blobs=true"))
+    except ValueError as e:
+        raise CheckError("Hugging Face sent something unreadable. A sign-in page of your network may be in the way.") from e
+    if not isinstance(info, dict) or not info.get("id"):
+        raise CheckError("Hugging Face sent something unreadable. Try again later.")
+    return info
+
+
+def parents_of(info: dict) -> list[str]:
+    """The models it says it came from. The card is written by hand, so anything can stand there."""
+    named = (info.get("cardData") or {}).get("base_model") or []
+    return [p for p in (named if isinstance(named, list) else [named]) if isinstance(p, str) and p]
 
 
 def _template(info: dict) -> str:
@@ -132,8 +145,7 @@ def scan(info: dict, base: dict | None = None, extra: list[Finding] | None = Non
         add(WARN, "Contains programs a model does not need", ", ".join(programs[:8]))
 
     # 2. What the model is
-    parents = card.get("base_model") or []
-    parents = [parents] if isinstance(parents, str) else parents
+    parents = parents_of(info)
     named = [t for t in dict.fromkeys([info["id"], *tags, *map(str, parents)])
              if UNSAFE_NAME.search(t) and not t.startswith("base_model:")]
     if named:
@@ -192,7 +204,7 @@ def read_code(info: dict) -> list[Finding]:
     out = []
     for name in [s["rfilename"] for s in info["siblings"] if s["rfilename"].endswith(".py")][:12]:
         try:
-            source = ((Path(info["local"]) / name).read_text(errors="replace") if info.get("local") else
+            source = ((Path(info["local"]) / name).read_text(encoding="utf-8", errors="replace") if info.get("local") else
                       _get(f"/{info['id']}/raw/{info['sha']}/{urllib.parse.quote(name)}").decode("utf-8", "replace"))
         except (CheckError, OSError):
             out.append(Finding(WARN, f"{name} could not be read", "Its code has not been checked."))
@@ -208,8 +220,12 @@ def is_local(text: str) -> bool:
     text = text.strip()
     if not text or len(text) > 1000 or "\0" in text:
         return False
-    return "://" not in text and (
-        text[0] in "./~\\" or re.match(r"[A-Za-z]:[\\/]", text) is not None or Path(text).exists())
+    if "://" in text or text[0] in "./~\\" or re.match(r"[A-Za-z]:[\\/]", text):
+        return "://" not in text
+    try:
+        return Path(text).exists()
+    except OSError:  # too long to be a file name
+        return False
 
 
 def check(text: str, name: str | None = None) -> tuple[Report, dict]:
@@ -219,11 +235,11 @@ def check(text: str, name: str | None = None) -> tuple[Report, dict]:
         info, extra = local_info(Path(text.strip()), name)
         return scan(info, None, extra + read_code(info)), info
     info = fetch(parse_id(text))
-    parents = (info.get("cardData") or {}).get("base_model") or []
+    parents = parents_of(info)
     base = None
     if parents:
         try:
-            base = fetch(parse_id(parents if isinstance(parents, str) else parents[0]))
+            base = fetch(parse_id(parents[0]))
         except CheckError:
             pass  # a missing parent only costs us the template comparison
     return scan(info, base, read_code(info)), info

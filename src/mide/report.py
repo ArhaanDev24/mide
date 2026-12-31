@@ -8,7 +8,7 @@ from pathlib import Path
 
 
 def load(paths) -> list[dict]:
-    return [json.loads(x) for p in paths for x in Path(p).read_text().splitlines()]
+    return [json.loads(x) for p in paths for x in Path(p).read_text(encoding="utf-8").splitlines()]
 
 
 def interval(rows: list[dict], field: str, n: int = 4000) -> tuple[float, float, float]:

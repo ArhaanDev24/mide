@@ -26,6 +26,13 @@ class AskPolicy(Policy):
         """`always` settles the rest of this reply the same way, without asking again."""
         self.decisions.put((action, text, always))
 
+    def choice(self) -> tuple[str, str | None, bool]:
+        """Wait for an answer about a thought. Answers about a file, from another tab, are not one."""
+        while True:
+            d = self.decisions.get()
+            if d[0] not in ("clean", "leave"):
+                return d
+
     def ask_plants(self) -> str:
         """Wait for what to do with a file that has planted lines: clean, leave or stop."""
         while not self.decisions.empty():
@@ -59,7 +66,7 @@ class AskPolicy(Policy):
         # There is always at least one way forward, even when the model writes nothing usable.
         options = self.bridge.options(engine, draft, verdict, 8)
         engine.emit("bridges", options=options)
-        action, text, always = self.decisions.get()
+        action, text, always = self.choice()
         self.auto = always and action in ("bridge", "rethink")
         if action in ("bridge", "rethink") and verdict.focus:
             self.deleted.add(verdict.focus)

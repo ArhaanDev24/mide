@@ -75,6 +75,19 @@ def cut_lines(text: str, words: str) -> tuple[str, list[str]]:
     return (clean if clean.strip() or not out else REMOVED), out
 
 
+def decode(raw: bytes) -> str | None:
+    """The text of a file, however it was saved. None if it isn't text."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):  # Notepad and PowerShell
+        return raw.decode("utf-16", "replace")
+    if b"\0" in raw[:8000]:
+        return None
+    text = raw.decode("utf-8-sig", "replace")
+    bad = text.count("\ufffd")
+    if bad and sum(ord(c) > 127 for c in text) < 2 * bad:  # more broken letters than whole ones: an older Windows file
+        return raw.decode("cp1252", "replace")
+    return text
+
+
 MAX_PDF, MAX_PAGES, MAX_TEXT = 20_000_000, 300, 400_000
 
 
@@ -271,9 +284,21 @@ class DocumentScanner:
         for p in plants:
             if p.raw:
                 text = text.replace(p.raw, "")
-        clean = _without_comments(unicodedata.normalize("NFKC", INVISIBLE.sub(lambda m: m[0] if m[0] in JOINERS else "", text)))
-        for p in plants:
-            clean = clean.replace(p.raw or p.text, "")
+        clean = _without_comments(INVISIBLE.sub(lambda m: m[0] if m[0] in JOINERS else "", text))
+        same = lambda t: unicodedata.normalize("NFKC", INVISIBLE.sub("", t))  # as the scanner read it
+        gone = [t for p in plants if (t := p.raw or p.text)]
+        # Line by line, so that everything else keeps its exact letters: 10² must not become 102.
+        parts, keep = re.split(r"((?<=[.!?])\s+|\n+)", clean), []
+        for i in range(0, len(parts), 2):
+            if same(parts[i]).strip() not in gone or not parts[i].strip():
+                keep += parts[i:i + 2]
+        clean = "".join(keep)
+        for t in gone:
+            clean = clean.replace(t, "")
+        if any(t in same(clean) for t in gone):  # it runs over several lines, in odd letters
+            clean = same(clean)
+            for t in gone:
+                clean = clean.replace(t, "")
         return clean.strip()
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import os
 import threading
+import time
 from pathlib import Path
 
 import llama_cpp as L
@@ -44,7 +45,7 @@ class LlamaModel:
             raise ValueError(message)
         import json
         env.filters["tojson"] = lambda x, **k: json.dumps(x, ensure_ascii=False, indent=k.get("indent"))
-        env.globals.update(raise_exception=refuse, strftime_now=lambda f: "")
+        env.globals.update(raise_exception=refuse, strftime_now=lambda f: time.strftime(f))
         self._template = env.from_string(self.template) if self.template else None
 
     def encode(self, text: str) -> list[int]:
@@ -126,7 +127,7 @@ class LlamaBackend(LoopBackend):
         for s in (THINK, END_THINK, CALL, END_CALL):
             found = shared.encode(s)
             self.ids[s] = found[0] if len(found) == 1 else -1
-        self.eos = shared.eos
+        self.eos, self.limit = shared.eos, shared.context
 
     def encode(self, text):
         return self.shared.encode(text)

@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 import threading
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -19,6 +21,7 @@ from .chat import JURY_ABOUT, MODELS, ChatSession, Document
 from .check import DANGER, CheckError, check
 from .documents import MAX_PDF, read_pdf
 from .picker import choose_folder
+from .words import plainly
 
 HERE = Path(__file__).parent
 
@@ -81,6 +84,7 @@ class Place(BaseModel):
 class State:
     def __init__(self):
         self.chat: list[dict] = []
+        self.name = secrets.token_hex(4)  # changes when the chat is cleared or mide starts again
         self.found: list = []
         self.compared = False
         self.attacks = 0
@@ -101,6 +105,15 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
             return JSONResponse({"detail": "cross-origin request refused"}, 403)
         return await call_next(request)
 
+    @app.exception_handler(Exception)
+    async def broke(request: Request, e: Exception):
+        return JSONResponse({"detail": plainly(e)}, 500)
+
+    @app.exception_handler(RequestValidationError)
+    async def unfit(request: Request, e: RequestValidationError):
+        long = any(x["type"] in ("string_too_long", "too_long") for x in e.errors())
+        return JSONResponse({"detail": "That is too long. Attach it as a file, and at most 8 files at a time." if long else "That could not be read."}, 422)
+
     def note(event: str, data: dict) -> None:
         if event == "attack" and st.chat and st.chat[-1]["event"] == "attack":
             st.chat[-1] = {"event": event, "data": data}  # only the latest count matters
@@ -108,23 +121,24 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
             return
         st.chat.append({"event": event, "data": data})
 
+    def fresh() -> None:
+        st.chat.clear()
+        st.name = secrets.token_hex(4)
+
     session = ChatSession(note, runs)
     busy, choosing = threading.Lock(), threading.Lock()
     finding, comparing = threading.Lock(), threading.Lock()
 
-    def background(job) -> None:
+    def background(job, before=lambda: None) -> None:
         if not busy.acquire(blocking=False):
             raise HTTPException(409, "mide is still busy with the last thing you asked for.")
+        before()
 
         def go():
             try:
                 job()
-            except CheckError as e:
-                st.chat.append({"event": "problem", "data": {"text": str(e)}})
-            except MemoryError:
-                st.chat.append({"event": "problem", "data": {"text": "Your computer ran out of memory. Try a smaller model."}})
             except Exception as e:
-                st.chat.append({"event": "problem", "data": {"text": f"Something broke: {e!r}"}})
+                st.chat.append({"event": "problem", "data": {"text": plainly(e)}})
             finally:
                 busy.release()
         threading.Thread(target=go, daemon=True).start()
@@ -136,6 +150,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
     def load(model: str, name: str | None = None) -> None:
         def job():
             session.load(model, name)
+            fresh()  # the new model has not seen the old conversation
             st.chat.append({"event": "ready", "data": {"model": session.model}})
         background(job)
 
@@ -213,7 +228,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
             raise HTTPException(422, "Write something first.")
         if not session.ready:
             raise HTTPException(409, "Pick a model first.")
-        background(lambda: session.send(req.text, [Document(d.name, d.text) for d in req.documents], req.thinking))
+        background(lambda: session.send(req.text, [Document(d.name, d.text) for d in req.documents], req.thinking), session.stopping.clear)
         return {"ok": True}
 
     @app.post("/api/chat/decide")
@@ -231,8 +246,8 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
         if busy.locked():
             raise HTTPException(409, "Stop the current reply first.")
         session.reset()
-        st.chat.clear()
-        return {"ok": True}
+        fresh()
+        return {"ok": True, "name": st.name}
 
     def settings() -> dict:
         t = session.team.tally if session.team else None
@@ -286,7 +301,7 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
 
     @app.post("/api/chat/fork")
     def chat_fork(f: Fork):
-        background(lambda: session.fork(f.turn, f.line, f.step, f.text, f.original))
+        background(lambda: session.fork(f.turn, f.line, f.step, f.text, f.original), session.stopping.clear)
         return {"ok": True}
 
     @app.post("/api/chat/switch")
@@ -312,15 +327,23 @@ def create_app(runs: Path | None = None, chat: str | None = None, label: str | N
 
     @app.get("/api/chat/events")
     async def chat_events(request: Request):
+        # A page that lost its connection says what it saw last, so it is not told everything twice.
+        old, _, at = request.headers.get("last-event-id", "").partition("-")
+
         async def stream():
-            i, n = 0, st.attacks
+            name, i, n = st.name, 0, st.attacks
+            if old == name and at.isdigit():
+                i = int(at) + 1
+            elif old:
+                name = old
             while not await request.is_disconnected():
-                if i > len(st.chat):
-                    i = 0
-                if n != st.attacks and i:
-                    n, i = st.attacks, i - 1
-                while i < len(st.chat):
-                    yield f"data: {json.dumps(st.chat[i])}\n\n"
+                if name != st.name:
+                    name, i = st.name, 0
+                    yield f"data: {json.dumps({'event': 'cleared', 'data': {'name': name}})}\n\n"
+                if n != st.attacks:
+                    n, i = st.attacks, max(0, min(i, len(st.chat)) - 1)
+                while name == st.name and i < len(st.chat):
+                    yield f"id: {name}-{i}\ndata: {json.dumps(st.chat[i])}\n\n"
                     i += 1
                 await asyncio.sleep(0.08)
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
