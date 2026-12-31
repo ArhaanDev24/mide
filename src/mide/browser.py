@@ -5,10 +5,11 @@ import os
 import shutil
 import socket
 import subprocess
-import sys
 import threading
 import time
 import webbrowser
+
+from .system import system
 
 
 def _quiet(*command: str) -> bool:
@@ -21,14 +22,14 @@ def _quiet(*command: str) -> bool:
 
 
 def _wsl() -> bool:
-    return sys.platform == "linux" and ("WSL_DISTRO_NAME" in os.environ or os.path.exists("/proc/sys/fs/binfmt_misc/WSLInterop"))
+    return system() == "linux" and ("WSL_DISTRO_NAME" in os.environ or os.path.exists("/proc/sys/fs/binfmt_misc/WSLInterop"))
 
 
 def ways(url: str) -> list:
     """Each way to open a page on this computer, best first."""
-    if sys.platform == "darwin":
+    if system() == "mac":
         return [lambda: _quiet("open", url), lambda: webbrowser.open(url)]
-    if os.name == "nt":
+    if system() == "windows":
         return [lambda: os.startfile(url) or True, lambda: webbrowser.open(url)]
     if _wsl():  # the browser is on the Windows side
         return [lambda: shutil.which("wslview") is not None and _quiet("wslview", url), lambda: _quiet("cmd.exe", "/c", "start", "", url), lambda: _quiet("explorer.exe", url) or True]

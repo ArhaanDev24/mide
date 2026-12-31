@@ -304,12 +304,14 @@ def test_choosing_a_folder_in_a_window(monkeypatch, tmp_path, place):
 
 def test_each_system_has_its_own_folder_window(monkeypatch, tmp_path):
     import mide.picker as p
-    monkeypatch.setattr(p.sys, "platform", "darwin")
+    monkeypatch.setattr(p, "system", lambda: "mac")
     assert p.command()[0] == "osascript"
-    monkeypatch.setattr(p.sys, "platform", "linux")
+    monkeypatch.setattr(p, "system", lambda: "linux")
     monkeypatch.delenv("DISPLAY", raising=False)
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     assert p.choose_folder() == (None, False)
-    for script, want in (("echo /home/me/Übung", ("/home/me/Übung", True)), ("exit 1", (None, True)), ("echo cannot open display >&2; exit 1", (None, False)), ("exit 5", (None, False))):
-        monkeypatch.setattr(p, "command", lambda s=script: ["sh", "-c", s])
+    import sys
+    write = "import sys; sys.stdout.buffer.write({!r}.encode()); sys.stderr.write({!r}); sys.exit({})"
+    for said, problem, code, want in (("/home/me/Übung\n", "", 0, ("/home/me/Übung", True)), ("", "", 1, (None, True)), ("", "cannot open display", 1, (None, False)), ("", "", 5, (None, False))):
+        monkeypatch.setattr(p, "command", lambda s=write.format(said, problem, code): [sys.executable, "-c", s])
         assert p.choose_folder() == want

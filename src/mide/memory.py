@@ -4,8 +4,9 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-import sys
 from pathlib import Path
+
+from .system import system
 
 
 def _windows() -> tuple[float, float] | None:
@@ -29,10 +30,10 @@ def _mac_free(report: str) -> float | None:
 
 def free_memory() -> float | None:
     try:
-        if os.name == "nt":
+        if system() == "windows":
             both = _windows()
             return both[1] if both else None
-        if sys.platform == "darwin":
+        if system() == "mac":
             return _mac_free(subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5).stdout)
         m = re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text(encoding="utf-8"))
         return int(m[1]) / 1e6 if m else None
@@ -42,7 +43,7 @@ def free_memory() -> float | None:
 
 def total_memory() -> float | None:
     try:
-        if os.name == "nt":
+        if system() == "windows":
             both = _windows()
             return both[0] if both else None
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9

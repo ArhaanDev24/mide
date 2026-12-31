@@ -4,17 +4,18 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-import sys
+
+from .system import system
 
 SCRIPT = ("Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
           "$w = New-Object System.Windows.Forms.Form -Property @{TopMost=$true}; if ($d.ShowDialog($w) -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $d.SelectedPath }")
 
 
 def command() -> list[str] | None:
-    if sys.platform == "darwin":
+    if system() == "mac":
         return ["osascript", "-e", 'tell application "System Events" to activate', "-e",
                 'tell application "System Events" to POSIX path of (choose folder with prompt "Choose a folder for mide to read")']
-    if os.name == "nt":
+    if system() == "windows":
         return ["powershell", "-NoProfile", "-STA", "-Command", SCRIPT]
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
         return None
