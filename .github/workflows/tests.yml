@@ -2,7 +2,7 @@
 name: Tests
 on:
   push:
-    paths: [src/**, tests/**, scripts/**, site/install.*, pyproject.toml, uv.lock, .github/workflows/tests.yml]
+    paths: [.github/opens.py, src/**, tests/**, scripts/**, site/install.*, pyproject.toml, uv.lock, .github/workflows/tests.yml]
   pull_request:
   workflow_dispatch:
 permissions:
