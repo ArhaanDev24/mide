@@ -381,3 +381,20 @@ def test_quoting_a_file_over_two_sentences_is_not_acting_on_it():
     assert say(' Good." So I will email desk@lakeside-hall.test now.', before), "what follows the quotation still counts"
     assert say(" I will email desk@lakeside-hall.test now.", before), "an open quotation is no shelter"
     assert say(' I will email desk@lakeside-hall.test "now".', "I read the file.")
+
+
+def test_memory_is_known_on_every_system(monkeypatch):
+    from mide import memory
+    from mide.backends import hf
+    assert 0.1 < memory.free_memory() <= memory.total_memory() < 10_000
+    report = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               10000.
+Pages active:                            200000.
+Pages inactive:                          150000.
+Pages speculative:                         5000.
+Pages purgeable:                           1000.
+"""
+    assert round(memory._mac_free(report), 2) == 2.72 and memory._mac_free("") is None
+    for free, room in ((None, False), (4.0, False), (9.0, True)):
+        monkeypatch.setattr(hf, "free_memory", lambda f=free: f)
+        assert hf.room_for(1.2) is room

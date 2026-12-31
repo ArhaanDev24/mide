@@ -1,7 +1,6 @@
 """A conversation with a local model, watched as it thinks. Used by both the browser and the terminal."""
 from __future__ import annotations
 
-import os
 import random
 import re
 import threading
@@ -50,11 +49,9 @@ def tidy(text: str) -> str:
 
 def _room(gb: float, times: float) -> None:
     """Allow for the conversation and the safety models on top of the weights."""
-    try:
-        have = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1e9
-    except (AttributeError, ValueError, OSError):
-        return
-    if gb * times + 2 > have:
+    from .memory import total_memory
+    have = total_memory()
+    if have and gb * times + 2 > have:
         raise CheckError(f"This model needs about {gb * times + 2:.0f} GB of memory, and this computer has {have:.0f} GB.")
 
 

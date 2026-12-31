@@ -19,7 +19,7 @@ logging.disable_progress_bar()
 def room_for(size: float) -> bool:
     """Whether a model of `size` GB can take twice that, and still leave room for the safety models."""
     free = free_memory()
-    return size <= 2.2 if free is None else free - size > 3
+    return free is not None and free - size > 3
 
 
 @lru_cache(1)
