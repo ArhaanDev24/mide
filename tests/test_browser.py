@@ -40,7 +40,8 @@ def test_tries_the_next_way_and_never_opens_twice(monkeypatch, port):
 
 
 def test_shows_the_link_when_nobody_comes(monkeypatch, port):
-    assert go(monkeypatch, port, [lambda: True], [])[1].strip().startswith("Open this in your browser: http://x")
+    ok, said = go(monkeypatch, port, [lambda: True], [], .05)
+    assert not ok and "taking its time" in said and "http://x" in said
     assert "http://x" in go(monkeypatch, port, [], [])[1]
 
 
@@ -85,3 +86,9 @@ def test_an_opener_that_waits_for_the_browser_to_close(monkeypatch, port):
     v, closed = [], threading.Event()
     assert go(monkeypatch, port, [lambda: v.append(1) or closed.wait(5)], v)[0]
     closed.set()
+
+
+def test_a_browser_that_starts_slowly_is_still_noticed(monkeypatch, port):
+    v = []
+    ok, said = go(monkeypatch, port, [lambda: threading.Timer(.3, v.append, [1]).start() or True], v, .1)
+    assert ok and said.index("taking its time") < said.index("open in your browser")

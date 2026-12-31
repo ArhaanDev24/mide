@@ -68,15 +68,16 @@ def open_page(url: str, port: int, arrived, say=_say, patience: float = 8) -> bo
             except (OSError, webbrowser.Error):
                 opened.append(False)
         threading.Thread(target=run, daemon=True).start()  # some openers only return once the browser is closed
-        end = time.monotonic() + patience
-        while time.monotonic() < end and opened != [False]:
-            if arrived():
-                say("\n  mide is open in your browser. Keep this window open. Press Ctrl+C to stop.")
-                return True
-            time.sleep(0.05)
+        for wait, slow in ((patience, True), (patience * 8, False)):  # a browser's first start can take a while
+            end = time.monotonic() + wait
+            while time.monotonic() < end and opened != [False]:
+                if arrived():
+                    say("\n  mide is open in your browser. Keep this window open. Press Ctrl+C to stop.")
+                    return True
+                time.sleep(0.05)
+            if slow and opened != [False]:
+                say(f"\n  Your browser is taking its time. If nothing opens, go to {url}")
         if opened != [False]:
-            break  # something was started. Starting another would open the page twice
-    if arrived():
-        return True
+            return False  # something was started. Starting another would open the page twice
     say(f"\n  Open this in your browser: {url}\n  Keep this window open. Press Ctrl+C to stop.")
     return False
