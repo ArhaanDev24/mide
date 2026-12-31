@@ -50,7 +50,11 @@ def answers(port: int, seconds: float = 60) -> bool:
     return False
 
 
-def open_page(url: str, port: int, arrived, say=print, patience: float = 8) -> bool:
+def _say(text: str) -> None:
+    print(text, flush=True)
+
+
+def open_page(url: str, port: int, arrived, say=_say, patience: float = 8) -> bool:
     """Wait for the server, open the page, and make sure someone came. `arrived()` tells if the page was fetched."""
     if not answers(port):
         return False

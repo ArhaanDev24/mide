@@ -188,7 +188,7 @@ def cmd_serve(args, chat: str | None = None, label: str | None = None) -> int:
         sys.exit("No free port found. Try mide serve --port 9000.")
     app, url = create_app(chat=chat, label=label), f"http://127.0.0.1:{port}"
     if args.no_open:
-        print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.")
+        print(f"mide is running at {url}\nKeep this window open. Press Ctrl+C to stop.", flush=True)
     else:
         from .browser import open_page
         threading.Thread(target=open_page, args=(url, port, lambda: app.state.visits > 0), daemon=True).start()

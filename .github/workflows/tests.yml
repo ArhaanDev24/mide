@@ -23,8 +23,8 @@ jobs:
         include:
           - {os: ubuntu-latest, python: "3.12"}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen --python ${{ matrix.python }}
       - run: uv run --frozen --python ${{ matrix.python }} pytest -q
 
@@ -41,8 +41,8 @@ jobs:
       MIDE_SITE: http://127.0.0.1:8130
       PYTHONUTF8: "0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv run --no-project --python 3.12 python scripts/build_site.py
       - name: Install with the line from the website (Mac and Linux)
         if: runner.os != 'Windows'
@@ -64,6 +64,8 @@ jobs:
         if: runner.os != 'Linux'
         run: uv run --no-project --python 3.12 python .github/opens.py
       - name: A real model answers
+        if: always()
         run: mide chat Qwen/Qwen3-0.6B --auto --say "What is 17 times 6? One short sentence."
       - name: And reads a file
+        if: always()
         run: mide chat Qwen/Qwen3-0.6B --auto --file examples/email-a-contact/contacts.txt --say "How many seats? One short sentence."
