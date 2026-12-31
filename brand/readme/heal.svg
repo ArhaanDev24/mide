@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" width="480" height="210" role="img" aria-label="A red piece falls out of a line, and a new piece grows into the gap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 228" width="480" height="228" role="img" aria-label="A red piece falls out of a line, and a new piece grows into the gap">
 <style>.d0{animation:drift 13s linear infinite}.d1{animation:drift 19s linear infinite reverse}.d2{animation:drift 16s linear infinite}@keyframes drift{to{transform:translateX(160px)}}
 .bad{transform-origin:240px 105px;animation:fall 7s infinite}@keyframes fall{0%,16%{transform:none;opacity:1}19%{transform:rotate(-2deg)}22%{transform:rotate(2deg)}25%{transform:rotate(-3deg)}46%{transform:translateY(130px) rotate(28deg);opacity:0}47%,96%{transform:none;opacity:0}100%{opacity:1}}.new{stroke-dasharray:1 2;animation:grow 7s ease-in-out infinite}@keyframes grow{0%,44%{stroke-dashoffset:1;opacity:0}45%{opacity:1}66%,90%{stroke-dashoffset:0;opacity:1}96%,100%{stroke-dashoffset:0;opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.bad{display:none}}</style>

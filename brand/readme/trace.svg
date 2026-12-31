@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 210" width="480" height="210" role="img" aria-label="A dotted line runs from a red card back to one of three pages">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 228" width="480" height="228" role="img" aria-label="A dotted line runs from a red card back to one of three pages">
 <style>.d0{animation:drift 13s linear infinite}.d1{animation:drift 19s linear infinite reverse}.d2{animation:drift 16s linear infinite}@keyframes drift{to{transform:translateX(160px)}}
 .way{animation:flow 1.2s linear infinite}@keyframes flow{to{stroke-dashoffset:-13.1}}.hit{transform-origin:104px 164px;animation:hit 2.4s ease-in-out infinite}@keyframes hit{50%{opacity:.25;transform:scale(1.05)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>

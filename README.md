@@ -36,7 +36,7 @@ $env:MIDE_SITE="https://mide-amber.vercel.app"; irm https://mide-amber.vercel.ap
 
 It starts by itself. From then on, type `mide`. Run the same line again to update.
 
-It finds the models you already have, checks them, and opens in your browser. Press Enter twice and you are talking to one. **[Watch it, 63 seconds](site/art/howto.mp4)** read the [docs](https://mide-amber.vercel.app/docs.html), or see the [website](https://mide-amber.vercel.app).
+It finds the models you already have, checks them, and opens in your browser. Press Enter twice and you are talking to one. **[Watch it, 63 seconds](site/art/howto.mp4)**, read the [docs](https://mide-amber.vercel.app/docs.html), or see the [website](https://mide-amber.vercel.app).
 
 ## What it does
 

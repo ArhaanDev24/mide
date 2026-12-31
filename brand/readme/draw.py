@@ -24,7 +24,7 @@ def ground(rows=11, alpha=.17):
 
 
 def svg(name, title, body, css, still=""):
-    (HERE / f"{name}.svg").write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="{title}">
+    (HERE / f"{name}.svg").write_text(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H + 18}" width="{W}" height="{H + 18}" role="img" aria-label="{title}">
 <style>.d0{{animation:drift 13s linear infinite}}.d1{{animation:drift 19s linear infinite reverse}}.d2{{animation:drift 16s linear infinite}}@keyframes drift{{to{{transform:translateX(160px)}}}}
 {css}
 @media(prefers-reduced-motion:reduce){{*{{animation:none!important}}{still}}}</style>

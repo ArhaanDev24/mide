@@ -1,6 +1,6 @@
 [project]
 name = "mide"
-version = "0.7.0"
+version = "0.7.1"
 description = "An open-source Cognitive Interception and Continuity Engine for Local LLMs"
 readme = "README.md"
 license = "MIT"
