@@ -25,18 +25,18 @@ Open a terminal and paste one line. No administrator needed.
 **Mac or Linux**
 
 ```bash
-curl -LsSf https://www.themide.online/install.sh | MIDE_SITE=https://www.themide.online sh
+curl -LsSf https://themide.online/install.sh | MIDE_SITE=https://themide.online sh
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-$env:MIDE_SITE="https://www.themide.online"; irm https://www.themide.online/install.ps1 | iex
+$env:MIDE_SITE="https://themide.online"; irm https://themide.online/install.ps1 | iex
 ```
 
 It starts by itself. From then on, type `mide`. Run the same line again to update.
 
-It finds the models you already have, checks them, and opens in your browser. Press Enter twice and you are talking to one. **[Watch it, 65 seconds](site/art/howto.mp4)**, read the [docs](https://www.themide.online/docs.html), or see the [website](https://www.themide.online).
+It finds the models you already have, checks them, and opens in your browser. Press Enter twice and you are talking to one. **[Watch it, 65 seconds](site/art/howto.mp4)**, read the [docs](https://themide.online/docs.html), or see the [website](https://themide.online).
 
 ## What it does
 

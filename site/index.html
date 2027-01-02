@@ -6,9 +6,9 @@
 <title>mide: Cognitive Interception and Continuity Engine for Local LLMs</title>
 <meta name="claude:search" content="Website for mide, a free tool that checks AI models for tampering and supervises their reasoning on your own computer. Black and bone, with old prints by Goya, Redon, Fuseli, Munch and Daumier redrawn live as moving engraved lines, and a one-line install.">
 <meta name="description" content="An open-source Cognitive Interception and Continuity Engine for Local LLMs. Check a model before you trust it, and stop it when its reasoning goes wrong.">
-<link rel="canonical" href="https://www.themide.online/">
-<meta property="og:type" content="website"><meta property="og:url" content="https://www.themide.online/"><meta property="og:title" content="mide: see what your AI is thinking"><meta property="og:description" content="Free, open source, and on your own computer. Check a model before you trust it, and stop it when a thought goes wrong.">
-<meta property="og:image" content="https://www.themide.online/art/share.jpg"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="450"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://themide.online/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://themide.online/"><meta property="og:title" content="mide: see what your AI is thinking"><meta property="og:description" content="Free, open source, and on your own computer. Check a model before you trust it, and stop it when a thought goes wrong.">
+<meta property="og:image" content="https://themide.online/art/share.jpg"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="450"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="static/favicon.png">
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(static/HankenGrotesk.woff2);font-weight:300 700;font-display:swap}
@@ -197,7 +197,7 @@ etch?.ahead(['mystery','souls','closed','eye','spin','bogey','gone','scream','ju
 addEventListener('scroll',()=>{moving=performance.now();if(touch&&!$('ground').dataset.rest){$('ground').dataset.rest=1;const back=()=>performance.now()-moving>160?delete $('ground').dataset.rest:setTimeout(back,120);setTimeout(back,160)}if(!due){due=true;requestAnimationFrame(roll)}},{passive:true});const fit=new ResizeObserver(roll);fit.observe(document.body);addEventListener('load',()=>{roll();if(location.hash=='#install')setTimeout(()=>{const b=$('install').getBoundingClientRect();scrollTo({top:b.bottom+scrollY-VH,behavior:'instant'})},60)});roll();swing(goal.e);glide();
 
 // one line to install, for the computer in front of you
-const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://www.themide.online/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};
+const live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://themide.online/').replace(/\/$/,''),L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter. mide starts by itself.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter. mide starts by itself.']};
 const pick=o=>{all('.get pre').forEach(x=>x.textContent=L[o][0]);$('where').textContent=L[o][1];all('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os==o))};all('[data-os]').forEach(b=>b.onclick=()=>pick(b.dataset.os));pick(/Win/.test(navigator.userAgent)?'win':'unix');
 all('[data-copy]').forEach(b=>b.onclick=async()=>{const t=b.previousElementSibling;etch?.beat();try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(t);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
 }
