@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>mide docs</title>
 <meta name="description" content="How to install mide, chat with a local model, and stop it when a thought goes wrong.">
+<link rel="canonical" href="https://www.themide.online/docs.html">
+<meta property="og:type" content="website"><meta property="og:url" content="https://www.themide.online/docs.html"><meta property="og:title" content="How to use mide"><meta property="og:description" content="From one line in a terminal to stopping a bad thought.">
+<meta property="og:image" content="https://www.themide.online/art/share.jpg"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="450"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="static/favicon.png">
 <style>
 @font-face{font-family:"Hanken Grotesk";src:url(static/HankenGrotesk.woff2);font-weight:300 700;font-display:swap}
@@ -65,9 +68,9 @@ footer{background:#0b0b0a;color:#a9a8a1;padding:30px var(--g) 36px;font-size:16p
 <footer><a href="index.html">Back to the front page</a><span>Free and open source, MIT license</span></footer>
 <script>
 {
-const all=q=>[...document.querySelectorAll(q)],live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://your-site.vercel.app/').replace(/\/$/,'');
+const all=q=>[...document.querySelectorAll(q)],live=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),base=(live?new URL('.',location.href).href:'https://www.themide.online/').replace(/\/$/,'');
 const L={unix:[`curl -LsSf ${base}/install.sh | MIDE_SITE=${base} sh`,'Open Terminal, paste it, press Enter.'],win:[`$env:MIDE_SITE="${base}"; irm ${base}/install.ps1 | iex`,'Open PowerShell, paste it, press Enter.']};
-const pick=o=>{document.getElementById('line').textContent=L[o][0];document.getElementById('where').textContent=L[o][1]+(live?'':' Preview only: this line works once the site is online.');all('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os==o))};all('[data-os]').forEach(b=>b.onclick=()=>pick(b.dataset.os));pick(/Win/.test(navigator.userAgent)?'win':'unix');
+const pick=o=>{document.getElementById('line').textContent=L[o][0];document.getElementById('where').textContent=L[o][1];all('[data-os]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.os==o))};all('[data-os]').forEach(b=>b.onclick=()=>pick(b.dataset.os));pick(/Win/.test(navigator.userAgent)?'win':'unix');
 all('[data-copy]').forEach(b=>b.onclick=async()=>{const t=b.previousElementSibling;try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{getSelection().selectAllChildren(t);b.textContent='Selected'}setTimeout(()=>b.textContent='Copy',1600)});
 const links=all('.side a'),parts=all('main section');const here=()=>{const at=parts.findLast(s=>s.getBoundingClientRect().top<innerHeight*.35)||parts[0];links.forEach(a=>a.classList.toggle('on',a.hash=='#'+at.id))};addEventListener('scroll',here,{passive:true});here();
 }
